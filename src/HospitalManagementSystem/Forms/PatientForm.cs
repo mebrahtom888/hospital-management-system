@@ -531,6 +531,15 @@ public class PatientForm : Form
         SetHeader(nameof(Patient.PhoneNumber), "Phone");
         SetHeader(nameof(Patient.Address), "Address");
         SetHeader(nameof(Patient.RegistrationDate), "Registered", "yyyy-MM-dd HH:mm");
+
+        // Navigation collections must never appear as grid columns.
+        foreach (var navigation in new[] { nameof(Patient.Appointments), nameof(Patient.Admissions), nameof(Patient.Bills) })
+        {
+            if (_grid.Columns.Contains(navigation))
+            {
+                _grid.Columns[navigation].Visible = false;
+            }
+        }
     }
 
     private void SetHeader(string columnName, string header, string? format = null)

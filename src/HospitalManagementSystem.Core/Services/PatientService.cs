@@ -65,12 +65,12 @@ public class PatientService : IPatientService
         }
         catch (DbUpdateException ex)
         {
-            return ServiceResult<Patient>.Fail(DescribeDatabaseError(ex));
+            return ServiceResult<Patient>.Fail(DbErrorHelper.Database(ex));
         }
         catch (DbException ex)
         {
             // SQL Server unreachable / timed out / login failed.
-            return ServiceResult<Patient>.Fail(DescribeConnectionError(ex));
+            return ServiceResult<Patient>.Fail(DbErrorHelper.Connection(ex));
         }
     }
 
@@ -102,11 +102,11 @@ public class PatientService : IPatientService
         }
         catch (DbUpdateException ex)
         {
-            return ServiceResult.Fail(DescribeDatabaseError(ex));
+            return ServiceResult.Fail(DbErrorHelper.Database(ex));
         }
         catch (DbException ex)
         {
-            return ServiceResult.Fail(DescribeConnectionError(ex));
+            return ServiceResult.Fail(DbErrorHelper.Connection(ex));
         }
     }
 
@@ -158,25 +158,5 @@ public class PatientService : IPatientService
         }
 
         return null;
-    }
-
-    private static string DescribeDatabaseError(Exception ex)
-    {
-        var detail = Truncate(ex.InnerException?.Message ?? ex.Message, 250);
-        return $"A database error occurred while saving:\n{detail}";
-    }
-
-    private static string DescribeConnectionError(DbException ex)
-    {
-        return "Cannot reach the database server.\n\n" +
-               "Check that SQL Server is running:\n" +
-               "    sudo docker compose up -d\n\n" +
-               $"Detail: {Truncate(ex.Message, 200)}";
-    }
-
-    private static string Truncate(string value, int maxLength)
-    {
-        value = value.Trim();
-        return value.Length > maxLength ? value[..maxLength] + "..." : value;
     }
 }
