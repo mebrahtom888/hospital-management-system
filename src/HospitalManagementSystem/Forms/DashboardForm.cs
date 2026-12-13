@@ -189,6 +189,10 @@ public class DashboardForm : Form
         btnAdmissions.Location = new Point(14, 410);
         btnAdmissions.Click += (_, _) => OpenAdmissions();
 
+        var btnBilling = CreateNavButton("Billing");
+        btnBilling.Location = new Point(14, 462);
+        btnBilling.Click += (_, _) => OpenBilling();
+
         var btnLogout = CreateNavButton("Logout");
         btnLogout.Location = new Point(14, 0); // positioned after handle creation
         btnLogout.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
@@ -213,6 +217,7 @@ public class DashboardForm : Form
         sidebar.Controls.Add(btnDepartments);
         sidebar.Controls.Add(btnAppointments);
         sidebar.Controls.Add(btnAdmissions);
+        sidebar.Controls.Add(btnBilling);
         sidebar.Controls.Add(btnLogout);
         sidebar.Controls.Add(lblUser);
 
@@ -314,6 +319,14 @@ public class DashboardForm : Form
         using var scope = _services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IAdmissionService>();
         using var form = new AdmissionForm(service);
+        form.ShowDialog(this);
+    }
+
+    private void OpenBilling()
+    {
+        using var scope = _services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IBillService>();
+        using var form = new BillingForm(service);
         form.ShowDialog(this);
     }
 
