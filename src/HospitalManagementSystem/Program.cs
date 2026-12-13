@@ -1,5 +1,6 @@
 using HospitalManagementSystem.Data;
 using HospitalManagementSystem.Forms;
+using HospitalManagementSystem.Repositories;
 using HospitalManagementSystem.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -20,6 +21,8 @@ static class Program
         services.AddHmsDatabase();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IDashboardService, DashboardService>();
+        services.AddScoped<IPatientRepository, PatientRepository>();
+        services.AddScoped<IPatientService, PatientService>();
 
         using var serviceProvider = services.BuildServiceProvider();
 
@@ -46,7 +49,7 @@ static class Program
             using (var scope = serviceProvider.CreateScope())
             {
                 var dashboardService = scope.ServiceProvider.GetRequiredService<IDashboardService>();
-                using var dashboardForm = new DashboardForm(dashboardService);
+                using var dashboardForm = new DashboardForm(dashboardService, serviceProvider);
 
                 if (dashboardForm.ShowDialog() != DialogResult.OK)
                 {

@@ -1,5 +1,6 @@
 using HospitalManagementSystem.Services;
 using HospitalManagementSystem.Utilities;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace HospitalManagementSystem.Forms;
 
@@ -11,6 +12,7 @@ namespace HospitalManagementSystem.Forms;
 public class DashboardForm : Form
 {
     private readonly IDashboardService _dashboardService;
+    private readonly IServiceProvider _services;
 
     private readonly Label _lblPatientsValue = new();
     private readonly Label _lblDoctorsValue = new();
@@ -20,9 +22,10 @@ public class DashboardForm : Form
     private readonly DataGridView _gridAppointments = new();
     private readonly DataGridView _gridPayments = new();
 
-    public DashboardForm(IDashboardService dashboardService)
+    public DashboardForm(IDashboardService dashboardService, IServiceProvider services)
     {
         _dashboardService = dashboardService;
+        _services = services;
         BuildUi();
     }
 
@@ -166,6 +169,10 @@ public class DashboardForm : Form
         var btnDashboard = CreateNavButton("Dashboard", selected: true);
         btnDashboard.Location = new Point(14, 150);
 
+        var btnPatients = CreateNavButton("Patients");
+        btnPatients.Location = new Point(14, 202);
+        btnPatients.Click += (_, _) => OpenPatients();
+
         var btnLogout = CreateNavButton("Logout");
         btnLogout.Location = new Point(14, 0); // positioned after handle creation
         btnLogout.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
@@ -185,6 +192,7 @@ public class DashboardForm : Form
         sidebar.Controls.Add(lblHospital);
         sidebar.Controls.Add(lblMenuCaption);
         sidebar.Controls.Add(btnDashboard);
+        sidebar.Controls.Add(btnPatients);
         sidebar.Controls.Add(btnLogout);
         sidebar.Controls.Add(lblUser);
 
@@ -243,6 +251,18 @@ public class DashboardForm : Form
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error);
         }
+    }
+
+    /// <summary>
+    /// Opens a module form with its own dependency scope, so each form gets a
+    /// fresh DbContext that is disposed as soon as the form closes.
+    /// </summary>
+    private void OpenPatients()
+    {
+        using var scope = _services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IPatientService>();
+        using var form = new PatientForm(service);
+        form.ShowDialog(this);
     }
 
     private void BtnLogout_Click(object? sender, EventArgs e)
