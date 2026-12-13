@@ -34,6 +34,7 @@ static class Program
         services.AddScoped<IBillRepository, BillRepository>();
         services.AddScoped<IPaymentRepository, PaymentRepository>();
         services.AddScoped<IBillService, BillService>();
+        services.AddScoped<IReportService, ReportService>();
 
         using var serviceProvider = services.BuildServiceProvider();
 
