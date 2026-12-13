@@ -165,6 +165,15 @@ public class PatientForm : Form
         btnCancel.FlatAppearance.BorderColor = AppTheme.Border;
         btnCancel.Click += (_, _) => ClearForm();
 
+        // Deletion of patient records is an administrator action (the service
+        // enforces this too - hiding the button just avoids a dead control).
+        if (!Permissions.IsAdmin)
+        {
+            btnDelete.Visible = false;
+            btnSave.Left -= 106;
+            btnCancel.Left -= 106;
+        }
+
         var btnRefresh = CreateButton("Refresh", 0, 8, 104, 34, AppTheme.Surface, AppTheme.TextDark);
         btnRefresh.FlatAppearance.BorderColor = AppTheme.Border;
         btnRefresh.Anchor = AnchorStyles.Top | AnchorStyles.Right;

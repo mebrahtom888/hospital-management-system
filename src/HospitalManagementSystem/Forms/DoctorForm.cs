@@ -222,6 +222,29 @@ public class DoctorForm : Form
 
         _grid.SelectionChanged += (_, _) => LoadSelectedIntoForm();
 
+        // Staff gets a read-only viewer for master data: no action buttons,
+        // greyed-out fields (the service would refuse anyway).
+        if (!Permissions.IsAdmin)
+        {
+            btnAdd.Visible = false;
+            btnEdit.Visible = false;
+            btnDelete.Visible = false;
+            btnSave.Visible = false;
+            btnCancel.Visible = false;
+
+            var lblViewOnly = new Label
+            {
+                Text = "View only - an administrator can add or edit doctors.",
+                AutoSize = true,
+                Location = new Point(16, 17),
+                ForeColor = AppTheme.TextMuted,
+                Font = new Font("Segoe UI", 9F, FontStyle.Italic)
+            };
+            toolbar.Controls.Add(lblViewOnly);
+
+            inputPanel.Enabled = false;
+        }
+
         ClearForm();
     }
 
