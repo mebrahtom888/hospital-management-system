@@ -26,6 +26,7 @@ static class Program
         services.AddScoped<IDoctorRepository, DoctorRepository>();
         services.AddScoped<IDepartmentRepository, DepartmentRepository>();
         services.AddScoped<IDoctorService, DoctorService>();
+        services.AddScoped<IDepartmentService, DepartmentService>();
 
         using var serviceProvider = services.BuildServiceProvider();
 
