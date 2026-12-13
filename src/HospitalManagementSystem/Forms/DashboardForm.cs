@@ -33,7 +33,9 @@ public class DashboardForm : Form
     {
         Text = "Hospital Management System - Dashboard";
         Size = new Size(1180, 760);
-        MinimumSize = new Size(1060, 660);
+        // 740 keeps the fixed menu (10 items) clear of the bottom-anchored
+        // account buttons even at the smallest allowed size.
+        MinimumSize = new Size(1060, 740);
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = AppTheme.Background;
         Font = new Font("Segoe UI", 9.5F);
@@ -197,6 +199,18 @@ public class DashboardForm : Form
         btnReports.Location = new Point(14, 514);
         btnReports.Click += (_, _) => OpenReports();
 
+        // Account administration is an Admin-only screen; the button is simply
+        // hidden for Staff (the service enforces the rule regardless).
+        var btnUsers = CreateNavButton("Users");
+        btnUsers.Location = new Point(14, 566);
+        btnUsers.Visible = Permissions.IsAdmin;
+        btnUsers.Click += (_, _) => OpenUsers();
+
+        var btnChangePassword = CreateNavButton("Change Password");
+        btnChangePassword.Location = new Point(14, 0); // positioned after handle creation
+        btnChangePassword.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+        btnChangePassword.Click += (_, _) => OpenChangePassword();
+
         var btnLogout = CreateNavButton("Logout");
         btnLogout.Location = new Point(14, 0); // positioned after handle creation
         btnLogout.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
@@ -223,14 +237,18 @@ public class DashboardForm : Form
         sidebar.Controls.Add(btnAdmissions);
         sidebar.Controls.Add(btnBilling);
         sidebar.Controls.Add(btnReports);
+        sidebar.Controls.Add(btnUsers);
+        sidebar.Controls.Add(btnChangePassword);
         sidebar.Controls.Add(btnLogout);
         sidebar.Controls.Add(lblUser);
 
         // Position bottom-anchored sidebar items once the final size is known.
+        // Layout from the bottom: Logout, Change Password, signed-in label.
         sidebar.SizeChanged += (_, _) =>
         {
-            btnLogout.Location = new Point(14, sidebar.Height - 110);
-            lblUser.Location = new Point(24, sidebar.Height - 62);
+            btnLogout.Location = new Point(14, sidebar.Height - 56);
+            btnChangePassword.Location = new Point(14, sidebar.Height - 108);
+            lblUser.Location = new Point(24, sidebar.Height - 156);
         };
 
         Controls.Add(content);
@@ -340,6 +358,22 @@ public class DashboardForm : Form
         using var scope = _services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IReportService>();
         using var form = new ReportsForm(service);
+        form.ShowDialog(this);
+    }
+
+    private void OpenUsers()
+    {
+        using var scope = _services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IUserService>();
+        using var form = new UserForm(service);
+        form.ShowDialog(this);
+    }
+
+    private void OpenChangePassword()
+    {
+        using var scope = _services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IUserService>();
+        using var form = new ChangePasswordForm(service);
         form.ShowDialog(this);
     }
 
