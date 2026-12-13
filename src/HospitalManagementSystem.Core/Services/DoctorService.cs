@@ -36,6 +36,12 @@ public class DoctorService : IDoctorService
 
     public async Task<ServiceResult<Doctor>> SaveAsync(Doctor doctor, bool isNew)
     {
+        if (!Permissions.CanManageMasterData)
+        {
+            return ServiceResult<Doctor>.Fail(
+                Permissions.AdminOnly(isNew ? "add doctors" : "edit doctors"));
+        }
+
         var validationError = Validate(doctor);
         if (validationError is not null)
         {
@@ -92,6 +98,11 @@ public class DoctorService : IDoctorService
 
     public async Task<ServiceResult> DeleteAsync(int doctorId)
     {
+        if (!Permissions.CanManageMasterData)
+        {
+            return ServiceResult.Fail(Permissions.AdminOnly("delete doctors"));
+        }
+
         try
         {
             var doctor = await _doctors.FindAsync(doctorId);

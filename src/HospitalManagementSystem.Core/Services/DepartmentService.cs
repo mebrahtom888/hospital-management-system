@@ -27,6 +27,12 @@ public class DepartmentService : IDepartmentService
 
     public async Task<ServiceResult<Department>> SaveAsync(Department department, bool isNew)
     {
+        if (!Permissions.CanManageMasterData)
+        {
+            return ServiceResult<Department>.Fail(
+                Permissions.AdminOnly(isNew ? "add departments" : "edit departments"));
+        }
+
         var validationError = Validate(department);
         if (validationError is not null)
         {
@@ -84,6 +90,11 @@ public class DepartmentService : IDepartmentService
 
     public async Task<ServiceResult> DeleteAsync(int departmentId)
     {
+        if (!Permissions.CanManageMasterData)
+        {
+            return ServiceResult.Fail(Permissions.AdminOnly("delete departments"));
+        }
+
         try
         {
             var department = await _departments.FindAsync(departmentId);

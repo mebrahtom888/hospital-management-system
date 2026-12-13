@@ -76,6 +76,11 @@ public class PatientService : IPatientService
 
     public async Task<ServiceResult> DeleteAsync(int patientId)
     {
+        if (!Permissions.CanDeletePatients)
+        {
+            return ServiceResult.Fail(Permissions.AdminOnly("delete patients"));
+        }
+
         try
         {
             var patient = await _patients.FindAsync(patientId);
