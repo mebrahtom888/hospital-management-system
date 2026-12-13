@@ -23,3 +23,7 @@ Thumbs.db
 
 # Local secrets / overrides
 appsettings.Development.json
+
+# Application logs (written at runtime under bin/.../logs and next to the exe)
+logs/
+*.log
