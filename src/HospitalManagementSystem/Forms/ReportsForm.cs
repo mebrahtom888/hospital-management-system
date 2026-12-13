@@ -267,6 +267,7 @@ public class ReportsForm : Form
         }
         catch (Exception ex)
         {
+            AppLogger.LogError("UI (ReportsForm)", ex);
             _lblStatus.Text = "Report could not be generated.";
             MessageBox.Show(this,
                 $"Could not generate the report:\n\n{ex.Message}", "Report Error",

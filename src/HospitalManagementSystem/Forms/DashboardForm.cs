@@ -291,6 +291,7 @@ public class DashboardForm : Form
         }
         catch (Exception ex)
         {
+            AppLogger.LogError("UI (DashboardForm)", ex);
             _lblStatus.Text = "Dashboard data could not be loaded.";
             MessageBox.Show(
                 this,

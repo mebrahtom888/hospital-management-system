@@ -132,6 +132,7 @@ public class ChangePasswordForm : Form
         }
         catch (Exception ex)
         {
+            AppLogger.LogError("UI (ChangePasswordForm)", ex);
             MessageBox.Show(this, $"Unexpected error:\n\n{ex.Message}", "Error",
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
         }

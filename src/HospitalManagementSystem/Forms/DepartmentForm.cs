@@ -426,6 +426,7 @@ public class DepartmentForm : Form
 
     private void ShowUnexpected(Exception ex)
     {
+        AppLogger.LogError($"UI ({GetType().Name})", ex);
         var connectionProblem = ex is System.Data.Common.DbException
                                 || ex.InnerException is System.Data.Common.DbException;
 

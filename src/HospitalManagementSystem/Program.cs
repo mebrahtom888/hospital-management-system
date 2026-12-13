@@ -2,6 +2,7 @@ using HospitalManagementSystem.Data;
 using HospitalManagementSystem.Forms;
 using HospitalManagementSystem.Repositories;
 using HospitalManagementSystem.Services;
+using HospitalManagementSystem.Utilities;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace HospitalManagementSystem;
@@ -16,6 +17,31 @@ static class Program
     static void Main()
     {
         ApplicationConfiguration.Initialize();
+
+        // Global safety net: any unhandled exception is written to the daily
+        // log file and shown to the user instead of silently vanishing.
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        Application.ThreadException += (_, args) =>
+        {
+            AppLogger.LogError("UIThread", args.Exception);
+            MessageBox.Show(
+                $"An unexpected error occurred:\n\n{args.Exception.Message}\n\n" +
+                $"Details were written to:\n{AppLogger.LogFilePath}",
+                "Unexpected Error",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error);
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            if (e.ExceptionObject is Exception ex)
+            {
+                AppLogger.LogError("AppDomain", ex);
+            }
+            else
+            {
+                AppLogger.Log("FATAL", $"Unhandled exception: {e.ExceptionObject}");
+            }
+        };
 
         var services = new ServiceCollection();
         services.AddHmsDatabase();

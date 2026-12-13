@@ -454,6 +454,8 @@ public class PatientForm : Form
 
     private void ShowUnexpected(Exception ex)
     {
+        AppLogger.LogError($"UI ({GetType().Name})", ex);
+
         // A dead SQL Server surfaces as a DbException (or wraps one).
         var connectionProblem = ex is System.Data.Common.DbException
                                 || ex.InnerException is System.Data.Common.DbException;

@@ -11,6 +11,8 @@ public static class DbErrorHelper
     /// <summary>The database rejected the change (constraint, foreign key, duplicate key...).</summary>
     public static string Database(Exception ex)
     {
+        // Full detail goes to the log file; the user only sees a safe summary.
+        AppLogger.LogError("Database", ex);
         var detail = Truncate(ex.InnerException?.Message ?? ex.Message, 250);
         return $"A database error occurred while saving:\n{detail}";
     }
@@ -18,6 +20,7 @@ public static class DbErrorHelper
     /// <summary>SQL Server could not be reached at all.</summary>
     public static string Connection(DbException ex)
     {
+        AppLogger.LogError("DatabaseConnection", ex);
         return "Cannot reach the database server.\n\n" +
                "Check that SQL Server is running:\n" +
                "    sudo docker compose up -d\n\n" +
