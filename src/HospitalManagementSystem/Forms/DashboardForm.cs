@@ -185,6 +185,10 @@ public class DashboardForm : Form
         btnAppointments.Location = new Point(14, 358);
         btnAppointments.Click += (_, _) => OpenAppointments();
 
+        var btnAdmissions = CreateNavButton("Admissions");
+        btnAdmissions.Location = new Point(14, 410);
+        btnAdmissions.Click += (_, _) => OpenAdmissions();
+
         var btnLogout = CreateNavButton("Logout");
         btnLogout.Location = new Point(14, 0); // positioned after handle creation
         btnLogout.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
@@ -208,6 +212,7 @@ public class DashboardForm : Form
         sidebar.Controls.Add(btnDoctors);
         sidebar.Controls.Add(btnDepartments);
         sidebar.Controls.Add(btnAppointments);
+        sidebar.Controls.Add(btnAdmissions);
         sidebar.Controls.Add(btnLogout);
         sidebar.Controls.Add(lblUser);
 
@@ -301,6 +306,14 @@ public class DashboardForm : Form
         using var scope = _services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IAppointmentService>();
         using var form = new AppointmentForm(service);
+        form.ShowDialog(this);
+    }
+
+    private void OpenAdmissions()
+    {
+        using var scope = _services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IAdmissionService>();
+        using var form = new AdmissionForm(service);
         form.ShowDialog(this);
     }
 
