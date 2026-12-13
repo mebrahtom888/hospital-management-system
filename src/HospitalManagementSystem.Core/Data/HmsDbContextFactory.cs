@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using HospitalManagementSystem.Utilities;
 
 namespace HospitalManagementSystem.Data;
 
@@ -13,7 +14,7 @@ public class HmsDbContextFactory : IDesignTimeDbContextFactory<HmsDbContext>
     public HmsDbContext CreateDbContext(string[] args)
     {
         var options = new DbContextOptionsBuilder<HmsDbContext>()
-            .UseSqlServer(HmsServiceCollectionExtensions.LoadConnectionString())
+            .UseSqlServer(AppConfig.ConnectionString)
             .Options;
 
         return new HmsDbContext(options);

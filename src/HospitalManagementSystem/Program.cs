@@ -1,16 +1,88 @@
+using HospitalManagementSystem.Data;
+using HospitalManagementSystem.Forms;
+using HospitalManagementSystem.Services;
+using Microsoft.Extensions.DependencyInjection;
+
 namespace HospitalManagementSystem;
 
 static class Program
 {
     /// <summary>
-    ///  The main entry point for the application.
+    /// Application entry point: configures services, creates/seeds the database,
+    /// then runs the login -> dashboard -> logout loop.
     /// </summary>
     [STAThread]
     static void Main()
     {
-        // To customize application configuration such as set high DPI settings or default font,
-        // see https://aka.ms/applicationconfiguration.
         ApplicationConfiguration.Initialize();
-        Application.Run(new Form1());
-    }    
+
+        var services = new ServiceCollection();
+        services.AddHmsDatabase();
+        services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IDashboardService, DashboardService>();
+
+        using var serviceProvider = services.BuildServiceProvider();
+
+        if (!TryInitializeDatabase(serviceProvider))
+        {
+            return;
+        }
+
+        while (true)
+        {
+            // 1) Login screen
+            using (var scope = serviceProvider.CreateScope())
+            {
+                var authService = scope.ServiceProvider.GetRequiredService<IAuthService>();
+                using var loginForm = new LoginForm(authService);
+
+                if (loginForm.ShowDialog() != DialogResult.OK)
+                {
+                    return; // closed without logging in -> exit application
+                }
+            }
+
+            // 2) Main dashboard (closes with OK when the user logs out)
+            using (var scope = serviceProvider.CreateScope())
+            {
+                var dashboardService = scope.ServiceProvider.GetRequiredService<IDashboardService>();
+                using var dashboardForm = new DashboardForm(dashboardService);
+
+                if (dashboardForm.ShowDialog() != DialogResult.OK)
+                {
+                    return; // window closed -> exit application
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Applies pending EF Core migrations and seeds synthetic data.
+    /// Returns false (after showing a friendly message) if the database
+    /// server cannot be reached.
+    /// </summary>
+    private static bool TryInitializeDatabase(ServiceProvider serviceProvider)
+    {
+        try
+        {
+            using var scope = serviceProvider.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<HmsDbContext>();
+            DbInitializer.InitializeAsync(db).GetAwaiter().GetResult();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                "The database could not be reached.\n\n" +
+                $"{ex.Message}\n\n" +
+                "Start SQL Server first:\n" +
+                "    sudo docker compose up -d\n\n" +
+                "The application will now close.",
+                "Database Connection Error",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error);
+
+            return false;
+        }
+    }
 }
