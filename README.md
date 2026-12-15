@@ -65,7 +65,7 @@ hospital-managment-system/
 │                                        #   Admission, Billing, Reports, Users,
 │                                        #   ChangePassword)
 └── tests/
-    └── HospitalManagementSystem.Tests/  # 370-check verification suite (console)
+    └── HospitalManagementSystem.Tests/  # 380-check verification suite (console)
 ```
 
 > **Why two projects?** The EF Core CLI cannot run against a WinForms project on
@@ -129,7 +129,7 @@ Windows Forms can only *run* on Windows:
 
 ## Testing
 
-The repository includes a 370-check verification suite (sections **A–N**)
+The repository includes a 380-check verification suite (sections **A–N**)
 covering the database/seed, authentication, dashboard, every module's
 business rules, role authorization, user management and logging:
 
@@ -189,6 +189,7 @@ Replace `ConnectionStrings:DefaultConnection` with:
 | Want a completely fresh database | `sudo docker exec hms-sqlserver /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'HmsStrong@2026' -C -Q "ALTER DATABASE HospitalManagementDb SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE HospitalManagementDb;"` then re-run `database update` (seed re-creates on next start) |
 | `dotnet-ef` runtime error | Prefix commands with `DOTNET_ROLL_FORWARD=LatestMajor` |
 | GUI won't start on Linux | Expected — WinForms runs on Windows only (see *Run the GUI*) |
+| Running under Wine: *"Host not found"* on login | Wine cannot resolve `localhost` — use `Server=127.0.0.1,1433` in the connection string |
 
 ## EF Core Commands
 

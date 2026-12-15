@@ -4,6 +4,7 @@ using HospitalManagementSystem.Repositories;
 using HospitalManagementSystem.Services;
 using HospitalManagementSystem.Utilities;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Cryptography;
 
 var failures = 0;
 void Check(string name, bool condition)
@@ -67,6 +68,34 @@ Check("disabled account rejected", !await Success("staff", "Staff@123"));
 staff.IsActive = true;
 await db.SaveChangesAsync();
 Check("re-enabled account works again", await Success("staff", "Staff@123"));
+
+// ---- password hashing: PBKDF2 compatibility (Wine-safe implementation) ----
+static string Hex(byte[] bytes) => Convert.ToHexString(bytes).ToLowerInvariant();
+static byte[] Ascii(string s) => System.Text.Encoding.UTF8.GetBytes(s);
+
+var saltBytes = Ascii("salt");
+Check("PBKDF2-SHA256 vector c=1", Hex(PasswordHasher.DeriveKey("password", saltBytes, 1, 32))
+      == "120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b");
+Check("PBKDF2-SHA256 vector c=2", Hex(PasswordHasher.DeriveKey("password", saltBytes, 2, 32))
+      == "ae4d0c95af6b46d32d0adff928f06dd02a303f8ef3c251dfd6e2d85a95474c43");
+Check("PBKDF2-SHA256 vector c=4096", Hex(PasswordHasher.DeriveKey("password", saltBytes, 4096, 32))
+      == "c5e478d59288c841aa530db6845c4c8d962893a001ce4e11a4963873aa98134a");
+
+var randomSalt = RandomNumberGenerator.GetBytes(16);
+var manualKey = PasswordHasher.DeriveKey("TestPass123", randomSalt, 1000, 32);
+var platformKey = Rfc2898DeriveBytes.Pbkdf2("TestPass123", randomSalt, 1000, HashAlgorithmName.SHA256, 32);
+Check("manual PBKDF2 matches platform implementation (32 bytes)", manualKey.SequenceEqual(platformKey));
+var manualKey16 = PasswordHasher.DeriveKey("TestPass123", randomSalt, 1000, 16);
+var platformKey16 = Rfc2898DeriveBytes.Pbkdf2("TestPass123", randomSalt, 1000, HashAlgorithmName.SHA256, 16);
+Check("manual PBKDF2 matches platform implementation (16 bytes)", manualKey16.SequenceEqual(platformKey16));
+
+var roundTripHash = PasswordHasher.Hash("RoundTrip1");
+Check("hash/verify round trip", PasswordHasher.Verify("RoundTrip1", roundTripHash));
+Check("wrong password fails verification", !PasswordHasher.Verify("RoundTrip2", roundTripHash));
+Check("plaintext never stored", !roundTripHash.Contains("RoundTrip1"));
+Check("tampered hash rejected gracefully",
+      !PasswordHasher.Verify("RoundTrip1", "not-a-valid-hash")
+      && !PasswordHasher.Verify("RoundTrip1", "abc.def.ghi"));
 
 // Module tests (C-K) run with full rights; role rules are tested in section L.
 var adminSeed = await db.Users.AsNoTracking().FirstAsync(u => u.Username == "admin");
@@ -413,68 +442,110 @@ var v7 = await appointments.SaveAsync(new Appointment { PatientId = 1, DoctorId 
 Check("unknown doctor handled", !v7.Success && v7.ErrorMessage.Contains("doctor no longer exists"));
 Check("no appointments created by rejected saves", await db.Appointments.CountAsync() == 8);
 
-// ---- the core 30-minute rule (Dr. Alice has today 9:00 and 9:45 Scheduled) ----
+// ---- the core 30-minute rule (seed slots are read from the DB so the
+// suite stays valid on any run date, not just the day the DB was seeded) ----
+var aliceDoctorId = DoctorId("Dr. Alice Mensah");
+var aliceSlots = await db.Appointments.AsNoTracking()
+    .Where(a => a.DoctorId == aliceDoctorId && a.Status == Appointment.StatusScheduled)
+    .OrderBy(a => a.AppointmentDateTime)
+    .Select(a => a.AppointmentDateTime)
+    .ToListAsync();
+Check("Alice has two seeded Scheduled slots", aliceSlots.Count == 2);
+var aliceSlot = aliceSlots[0];
+
 var alice = PatientId("John Banda"); // patient id reused only as a valid FK
 var c1 = await appointments.SaveAsync(new Appointment
 {
-    PatientId = alice, DoctorId = DoctorId("Dr. Alice Mensah"),
-    AppointmentDateTime = today.AddHours(9), Notes = "TESTH same slot"
+    PatientId = alice, DoctorId = aliceDoctorId,
+    AppointmentDateTime = aliceSlot, Notes = "TESTH same slot"
 }, true);
 Check("same time blocked", !c1.Success && c1.ErrorMessage.Contains("30 minutes"));
 
 var c2 = await appointments.SaveAsync(new Appointment
 {
-    PatientId = alice, DoctorId = DoctorId("Dr. Alice Mensah"),
-    AppointmentDateTime = today.AddHours(9).AddMinutes(15), Notes = "TESTH inside window"
+    PatientId = alice, DoctorId = aliceDoctorId,
+    AppointmentDateTime = aliceSlot.AddMinutes(15), Notes = "TESTH inside window"
 }, true);
 Check("inside 30-min window blocked", !c2.Success && c2.ErrorMessage.Contains("Scheduled appointment already exists"));
 
 var c3 = await appointments.SaveAsync(new Appointment
 {
-    PatientId = alice, DoctorId = DoctorId("Dr. Alice Mensah"),
-    AppointmentDateTime = today.AddHours(9).AddMinutes(29), Notes = "TESTH 29 min"
+    PatientId = alice, DoctorId = aliceDoctorId,
+    AppointmentDateTime = aliceSlot.AddMinutes(29), Notes = "TESTH 29 min"
 }, true);
 Check("29 minutes blocked", !c3.Success);
 
-// Exactly 30 minutes apart is allowed (Dr. Farid has tomorrow 11:30 Scheduled).
+// Exactly 30 minutes apart is allowed (uses Farid's seeded Scheduled slot).
+var faridDoctorId = DoctorId("Dr. Farid Hassan");
+var faridSlot = await db.Appointments.AsNoTracking()
+    .Where(a => a.DoctorId == faridDoctorId && a.Status == Appointment.StatusScheduled)
+    .Select(a => a.AppointmentDateTime)
+    .FirstAsync();
+
 var boundary = new Appointment
 {
-    PatientId = alice, DoctorId = DoctorId("Dr. Farid Hassan"),
-    AppointmentDateTime = today.AddDays(1).AddHours(12), Notes = "TESTH boundary 30 min"
+    PatientId = alice, DoctorId = faridDoctorId,
+    AppointmentDateTime = faridSlot.AddMinutes(30), Notes = "TESTH boundary 30 min"
 };
 var c4 = await appointments.SaveAsync(boundary, true);
 Check("exactly 30 minutes ALLOWED (back-to-back)", c4.Success && boundary.AppointmentId > 0);
 
 var c5 = await appointments.SaveAsync(new Appointment
 {
-    PatientId = alice, DoctorId = DoctorId("Dr. Farid Hassan"),
-    AppointmentDateTime = today.AddDays(1).AddHours(11).AddMinutes(59), Notes = "TESTH 29 min tomorrow"
+    PatientId = alice, DoctorId = faridDoctorId,
+    AppointmentDateTime = faridSlot.AddMinutes(29), Notes = "TESTH 29 min farid"
 }, true);
-Check("29 minutes tomorrow blocked", !c5.Success);
+Check("29 minutes from a seeded slot blocked", !c5.Success);
 
-// Cancelled/Completed appointments never block (Dr. Daniel: cancelled yesterday 15:00).
+// Cancelled/Completed appointments never block (Daniel's seeded cancelled slot).
+var danielDoctorId = DoctorId("Dr. Daniel Kimani");
+var danielCancelled = await db.Appointments.AsNoTracking()
+    .FirstAsync(a => a.DoctorId == danielDoctorId
+                     && a.Status == Appointment.StatusCancelled);
+
 var freeByStatus = new Appointment
 {
-    PatientId = alice, DoctorId = DoctorId("Dr. Daniel Kimani"),
-    AppointmentDateTime = today.AddDays(-1).AddHours(15), Notes = "TESTH over cancelled"
+    PatientId = alice, DoctorId = danielCancelled.DoctorId,
+    AppointmentDateTime = danielCancelled.AppointmentDateTime,
+    Notes = "TESTH over cancelled"
 };
 var c6 = await appointments.SaveAsync(freeByStatus, true);
 Check("Cancelled slot does not block", c6.Success);
 
-// Different doctor, same time as Alice's 9:00 -> allowed.
+// Finds a start time not within 30 minutes of any Scheduled slot of a doctor.
+async Task<DateTime> FindFreeSlotAsync(int doctorId, DateTime start)
+{
+    var taken = await db.Appointments.AsNoTracking()
+        .Where(a => a.DoctorId == doctorId && a.Status == Appointment.StatusScheduled)
+        .Select(a => a.AppointmentDateTime)
+        .ToListAsync();
+
+    var candidate = start;
+    while (taken.Any(t => Math.Abs((t - candidate).TotalMinutes) < 30))
+    {
+        candidate = candidate.AddMinutes(30);
+    }
+
+    return candidate;
+}
+
+// Same time as Alice's slot for a different doctor is allowed.
+var estherSlot = await FindFreeSlotAsync(DoctorId("Dr. Esther Mwangi"), aliceSlot);
 var otherDoctor = new Appointment
 {
     PatientId = alice, DoctorId = DoctorId("Dr. Esther Mwangi"),
-    AppointmentDateTime = today.AddHours(9), Notes = "TESTH other doctor"
+    AppointmentDateTime = estherSlot, Notes = "TESTH other doctor"
 };
 var c7 = await appointments.SaveAsync(otherDoctor, true);
 Check("same time allowed for a different doctor", c7.Success);
 
-// A free slot for the edit/status tests (Dr. Brian today 15:00).
+// A free slot for the edit/status tests.
+var brianDoctorId = DoctorId("Dr. Brian Okafor");
+var editableSlot = await FindFreeSlotAsync(brianDoctorId, aliceSlot.AddHours(6));
 var editable = new Appointment
 {
-    PatientId = PatientId("Mary Chirwa"), DoctorId = DoctorId("Dr. Brian Okafor"),
-    AppointmentDateTime = today.AddHours(15), Notes = "TESTH editable"
+    PatientId = PatientId("Mary Chirwa"), DoctorId = brianDoctorId,
+    AppointmentDateTime = editableSlot, Notes = "TESTH editable"
 };
 var c8 = await appointments.SaveAsync(editable, true);
 Check("free slot accepted", c8.Success && editable.AppointmentId > 0);
@@ -483,17 +554,18 @@ Check("12 appointments now", await db.Appointments.CountAsync() == 12);
 
 // ---- reschedule enforces the rule too ----
 var clashMove = editable;
-clashMove.DoctorId = DoctorId("Dr. Alice Mensah");
-clashMove.AppointmentDateTime = today.AddHours(9).AddMinutes(10);
+clashMove.DoctorId = aliceDoctorId;
+clashMove.AppointmentDateTime = aliceSlot.AddMinutes(10);
 var m1 = await appointments.SaveAsync(clashMove, isNew: false);
 Check("reschedule into a conflict blocked", !m1.Success && m1.ErrorMessage.Contains("30 minutes"));
 
-editable.DoctorId = DoctorId("Dr. Brian Okafor");
-editable.AppointmentDateTime = today.AddHours(16);
+var movedSlot = await FindFreeSlotAsync(brianDoctorId, editableSlot.AddHours(3));
+editable.DoctorId = brianDoctorId;
+editable.AppointmentDateTime = movedSlot;
 var m2 = await appointments.SaveAsync(editable, isNew: false);
 Check("reschedule to a free slot allowed", m2.Success);
 var moved = await db.Appointments.AsNoTracking().FirstAsync(a => a.AppointmentId == editable.AppointmentId);
-Check("reschedule persisted", moved.AppointmentDateTime == today.AddHours(16));
+Check("reschedule persisted", moved.AppointmentDateTime == movedSlot);
 
 // ---- status transitions ----
 var doneAppt = await db.Appointments.FirstAsync(a => a.Status == Appointment.StatusCompleted);
