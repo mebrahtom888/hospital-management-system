@@ -31,4 +31,11 @@ public interface IAppointmentService
 
     /// <summary>Moves a Scheduled appointment to Completed or Cancelled.</summary>
     Task<ServiceResult> ChangeStatusAsync(int appointmentId, string newStatus);
+
+    /// <summary>All appointments for a doctor on a given calendar day.</summary>
+    Task<IReadOnlyList<DoctorSlotDto>> GetDoctorDayScheduleAsync(int doctorId, DateTime date);
+
+    /// <summary>Returns a conflicting Scheduled appointment for the patient if one exists within the conflict window.</summary>
+    Task<AppointmentConflict?> FindPatientOverlapAsync(
+        int patientId, DateTime dateTime, int excludeAppointmentId = 0);
 }

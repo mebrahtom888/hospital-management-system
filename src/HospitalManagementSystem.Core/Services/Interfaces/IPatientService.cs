@@ -19,4 +19,11 @@ public interface IPatientService
 
     /// <summary>Deletes a patient, but only when no medical/billing history exists.</summary>
     Task<ServiceResult> DeleteAsync(int patientId);
+
+    /// <summary>360-degree summary of a patient's appointments, admissions and bills.</summary>
+    Task<PatientSummaryDto?> GetSummaryAsync(int patientId);
+
+    /// <summary>Finds potential duplicate patients by phone or name + date of birth.</summary>
+    Task<IReadOnlyList<Patient>> FindPotentialDuplicatesAsync(
+        string fullName, DateTime dateOfBirth, string phoneNumber, int excludePatientId = 0);
 }

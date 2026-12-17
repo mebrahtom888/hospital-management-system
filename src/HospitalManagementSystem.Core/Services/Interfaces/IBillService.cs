@@ -31,4 +31,10 @@ public interface IBillService
 
     /// <summary>Records a payment and refreshes the bill's derived status.</summary>
     Task<ServiceResult<Payment>> AddPaymentAsync(Payment payment);
+
+    /// <summary>Voids an erroneous payment (Admin only) and refreshes bill status.</summary>
+    Task<ServiceResult> VoidPaymentAsync(int paymentId);
+
+    /// <summary>Loads a printable receipt snapshot for one bill.</summary>
+    Task<BillReceiptDto?> GetReceiptAsync(int billId);
 }

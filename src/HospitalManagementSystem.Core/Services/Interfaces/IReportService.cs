@@ -20,6 +20,12 @@ public interface IReportService
     /// <summary>Collected money grouped by payment method inside the period.</summary>
     Task<IReadOnlyList<RevenueRow>> GetRevenueReportAsync(DateTime from, DateTime to);
 
+    /// <summary>Ward-level admissions, active occupancy and average length of stay.</summary>
+    Task<IReadOnlyList<AdmissionSummaryRow>> GetAdmissionReportAsync(DateTime from, DateTime to);
+
+    /// <summary>All open Unpaid and Partial bills ordered by highest outstanding balance.</summary>
+    Task<IReadOnlyList<OutstandingBillRow>> GetOutstandingBillsReportAsync();
+
     /// <summary>KPI totals for the cards (period + all-time figures).</summary>
     Task<ReportSummary> GetSummaryAsync(DateTime from, DateTime to);
 }
