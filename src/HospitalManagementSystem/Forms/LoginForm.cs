@@ -31,8 +31,8 @@ public class LoginForm : Form
     private void BuildUi()
     {
         Text = "Hospital Management System - Login";
-        Size = new Size(960, 640);
-        MinimumSize = new Size(780, 580);
+        Size = new Size(980, 650);
+        MinimumSize = new Size(800, 590);
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = AppTheme.Background;
         Font = new Font("Segoe UI", 10F);
@@ -113,66 +113,68 @@ public class LoginForm : Form
             BackColor = AppTheme.Background
         };
 
-        // ---- Left branding panel ----
+        // ---- Left branding panel with rich text ----
         _brandPanel = new Panel
         {
             Dock = DockStyle.Left,
-            Width = 440,
+            Width = 460,
             BackColor = AppTheme.PrimaryDark
-        };
-
-        // Branding container keeps all brand text properly spaced
-        var brandContent = new Panel
-        {
-            Dock = DockStyle.Fill,
-            Padding = new Padding(40, 0, 32, 0)
         };
 
         var lblLogo = new Label
         {
             Text = "HMS",
-            Font = new Font("Segoe UI", 48F, FontStyle.Bold),
+            Font = new Font("Segoe UI", 46F, FontStyle.Bold),
             ForeColor = Color.White,
             AutoSize = true,
-            Location = new Point(40, 120)
+            Location = new Point(40, 80)
         };
 
         var lblHospital = new Label
         {
             Text = AppConfig.HospitalName,
-            Font = new Font("Segoe UI", 15F, FontStyle.Bold),
+            Font = new Font("Segoe UI", 14F, FontStyle.Bold),
             ForeColor = Color.White,
             AutoSize = false,
-            Size = new Size(360, 56),
-            Location = new Point(42, 218)
+            Size = new Size(380, 56),
+            Location = new Point(42, 174)
         };
 
-        // Dedicated visible system title (not hidden behind card)
         var lblSystemName = new Label
         {
             Text = "Hospital Management System",
             Font = new Font("Segoe UI", 13F, FontStyle.Bold),
             ForeColor = Color.FromArgb(180, 220, 255),
             AutoSize = false,
-            Size = new Size(360, 36),
-            Location = new Point(42, 282)
+            Size = new Size(380, 34),
+            Location = new Point(42, 236)
         };
 
-        var lblSubtitle = new Label
+        var lblTagline = new Label
         {
-            Text = "A secure, paperless system for patients, doctors,\r\nappointments, admissions, billing, and reports.",
+            Text = "One place for patients, doctors, appointments, admissions, billing and reports.",
             Font = new Font("Segoe UI", 10F),
             ForeColor = AppTheme.TextLight,
             AutoSize = false,
-            Size = new Size(360, 70),
-            Location = new Point(42, 328)
+            Size = new Size(380, 48),
+            Location = new Point(42, 280)
         };
 
-        brandContent.Controls.Add(lblLogo);
-        brandContent.Controls.Add(lblHospital);
-        brandContent.Controls.Add(lblSystemName);
-        brandContent.Controls.Add(lblSubtitle);
-        _brandPanel.Controls.Add(brandContent);
+        var lblFeatures = new Label
+        {
+            Text = "•  Register and manage patients\n•  Schedule and track appointments\n•  Record admissions, rooms and discharges\n•  Manage billing, payments and balances\n•  Generate reports and summaries",
+            Font = new Font("Segoe UI", 9.5F),
+            ForeColor = Color.FromArgb(215, 225, 240),
+            AutoSize = false,
+            Size = new Size(380, 140),
+            Location = new Point(42, 344)
+        };
+
+        _brandPanel.Controls.Add(lblLogo);
+        _brandPanel.Controls.Add(lblHospital);
+        _brandPanel.Controls.Add(lblSystemName);
+        _brandPanel.Controls.Add(lblTagline);
+        _brandPanel.Controls.Add(lblFeatures);
 
         // ---- Right login area ----
         var rightArea = new Panel
@@ -183,7 +185,7 @@ public class LoginForm : Form
 
         _card = new Panel
         {
-            Size = new Size(400, 390),
+            Size = new Size(410, 400),
             BackColor = AppTheme.Surface,
             Padding = new Padding(20)
         };
@@ -216,12 +218,12 @@ public class LoginForm : Form
             Text = "Username",
             Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
             AutoSize = true,
-            Location = new Point(24, 92),
+            Location = new Point(24, 94),
             ForeColor = AppTheme.TextDark
         };
 
-        _txtUsername.Location = new Point(24, 118);
-        _txtUsername.Size = new Size(352, 30);
+        _txtUsername.Location = new Point(24, 120);
+        _txtUsername.Size = new Size(360, 30);
         _txtUsername.MaxLength = 50;
         _txtUsername.Font = new Font("Segoe UI", 10.5F);
         _txtUsername.BorderStyle = BorderStyle.FixedSingle;
@@ -231,12 +233,12 @@ public class LoginForm : Form
             Text = "Password",
             Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
             AutoSize = true,
-            Location = new Point(24, 162),
+            Location = new Point(24, 166),
             ForeColor = AppTheme.TextDark
         };
 
-        _txtPassword.Location = new Point(24, 188);
-        _txtPassword.Size = new Size(352, 30);
+        _txtPassword.Location = new Point(24, 192);
+        _txtPassword.Size = new Size(360, 30);
         _txtPassword.UseSystemPasswordChar = true;
         _txtPassword.MaxLength = 100;
         _txtPassword.Font = new Font("Segoe UI", 10.5F);
@@ -244,21 +246,21 @@ public class LoginForm : Form
 
         _chkShowPassword.Text = "Show password";
         _chkShowPassword.AutoSize = true;
-        _chkShowPassword.Location = new Point(26, 226);
+        _chkShowPassword.Location = new Point(26, 232);
         _chkShowPassword.ForeColor = AppTheme.TextMuted;
         _chkShowPassword.Font = new Font("Segoe UI", 9F);
         _chkShowPassword.CheckedChanged += (_, _) =>
             _txtPassword.UseSystemPasswordChar = !_chkShowPassword.Checked;
 
         _lblError.AutoSize = false;
-        _lblError.Location = new Point(24, 254);
-        _lblError.Size = new Size(352, 40);
+        _lblError.Location = new Point(24, 262);
+        _lblError.Size = new Size(360, 40);
         _lblError.ForeColor = AppTheme.Danger;
         _lblError.Font = new Font("Segoe UI", 9F);
 
         _btnLogin.Text = "Login";
-        _btnLogin.Location = new Point(24, 300);
-        _btnLogin.Size = new Size(170, 44);
+        _btnLogin.Location = new Point(24, 310);
+        _btnLogin.Size = new Size(174, 44);
         _btnLogin.FlatStyle = FlatStyle.Flat;
         _btnLogin.FlatAppearance.BorderSize = 0;
         _btnLogin.BackColor = AppTheme.Primary;
@@ -268,8 +270,8 @@ public class LoginForm : Form
         _btnLogin.Click += BtnLogin_Click;
 
         _btnCancel.Text = "Cancel";
-        _btnCancel.Location = new Point(206, 300);
-        _btnCancel.Size = new Size(170, 44);
+        _btnCancel.Location = new Point(210, 310);
+        _btnCancel.Size = new Size(174, 44);
         _btnCancel.FlatStyle = FlatStyle.Flat;
         _btnCancel.FlatAppearance.BorderColor = AppTheme.Border;
         _btnCancel.BackColor = AppTheme.Surface;
@@ -285,7 +287,7 @@ public class LoginForm : Form
         {
             Text = "Default account: admin / Admin@123",
             AutoSize = true,
-            Location = new Point(24, 356),
+            Location = new Point(24, 366),
             ForeColor = AppTheme.TextMuted,
             Font = new Font("Segoe UI", 8.5F)
         };
@@ -306,13 +308,8 @@ public class LoginForm : Form
 
         void LayoutResponsive()
         {
-            int desiredBrand = Math.Clamp((int)(body.ClientSize.Width * 0.45), 360, 480);
+            int desiredBrand = Math.Clamp((int)(body.ClientSize.Width * 0.46), 380, 500);
             _brandPanel.Width = desiredBrand;
-
-            // Keep brand text inside panel even if user shrinks window
-            lblHospital.MaximumSize = new Size(desiredBrand - 80, 0);
-            lblSystemName.MaximumSize = new Size(desiredBrand - 80, 0);
-            lblSubtitle.MaximumSize = new Size(desiredBrand - 80, 0);
 
             int x = (rightArea.ClientSize.Width - _card.Width) / 2;
             int y = (rightArea.ClientSize.Height - _card.Height) / 2;
