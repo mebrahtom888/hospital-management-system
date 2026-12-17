@@ -67,7 +67,7 @@ public class UsersView : BaseModuleView
         };
 
         UiHelper.ConfigureGrid(_grid);
-        UiHelper.AttachStatusFormatting(_grid, nameof(UserGridRow.IsActive));
+        UiHelper.AttachStatusFormatting(_grid, nameof(UserGridRow.Status));
         UiHelper.AttachColumnSorting(_grid, () => _gridRows, BindGridRows);
         UiHelper.AttachRowDoubleClick(_grid, () => _ = OpenEditModalAsync());
 
@@ -194,7 +194,7 @@ public class UsersView : BaseModuleView
         UiHelper.SetColumn(_grid, nameof(UserGridRow.Username), "Username", fillWeight: 110);
         UiHelper.SetColumn(_grid, nameof(UserGridRow.FullName), "Full Name", fillWeight: 145);
         UiHelper.SetColumn(_grid, nameof(UserGridRow.Role), "Role", fillWeight: 80);
-        UiHelper.SetColumn(_grid, nameof(UserGridRow.IsActive), "Status", fillWeight: 85, minWidth: 80);
+        UiHelper.SetColumn(_grid, nameof(UserGridRow.Status), "Status", fillWeight: 85, minWidth: 80);
         UiHelper.SetColumn(_grid, nameof(UserGridRow.CreatedAt), "Created", "yyyy-MM-dd HH:mm", 115);
     }
 
@@ -203,7 +203,7 @@ public class UsersView : BaseModuleView
         string Username,
         string FullName,
         string Role,
-        bool IsActive,
+        string Status,
         DateTime CreatedAt)
     {
         public static UserGridRow FromDto(UserListItem u) => new(
@@ -211,7 +211,7 @@ public class UsersView : BaseModuleView
             u.Username,
             u.FullName,
             u.Role,
-            u.IsActive,
+            u.IsActive ? "Active" : "Disabled",
             u.CreatedAt.Kind == DateTimeKind.Utc ? u.CreatedAt.ToLocalTime() : u.CreatedAt);
     }
 }

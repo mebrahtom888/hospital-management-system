@@ -492,7 +492,7 @@ public static class UiHelper
             }
 
             var raw = e.Value is bool b ? (b ? "Active" : "Disabled") : e.Value.ToString() ?? string.Empty;
-            if (e.Value is bool)
+            if (e.Value is bool && e.DesiredType == typeof(string))
             {
                 e.Value = raw;
                 e.FormattingApplied = true;
