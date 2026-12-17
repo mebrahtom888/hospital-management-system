@@ -1,3 +1,4 @@
+using System.Data;
 using System.Data.Common;
 using HospitalManagementSystem.Models;
 using HospitalManagementSystem.Repositories;
@@ -72,6 +73,12 @@ public class BillService : IBillService
                 }
 
                 var paid = await _payments.SumForBillAsync(bill.BillId);
+                if (paid > 0 && existing.PatientId != bill.PatientId)
+                {
+                    return ServiceResult<Bill>.Fail(
+                        "The patient cannot be changed on a bill that already has payments.");
+                }
+
                 if (bill.TotalAmount < paid)
                 {
                     return ServiceResult<Bill>.Fail(
@@ -86,6 +93,8 @@ public class BillService : IBillService
             }
 
             await _bills.SaveChangesAsync();
+            AppLogger.Audit(isNew ? "Bill.Create" : "Bill.Update",
+                $"billId={bill.BillId} patientId={bill.PatientId} total={bill.TotalAmount:F2}");
             return ServiceResult<Bill>.Ok(bill);
         }
         catch (DbUpdateException ex)
@@ -120,6 +129,7 @@ public class BillService : IBillService
 
             _bills.Remove(bill);
             await _bills.SaveChangesAsync();
+            AppLogger.Audit("Bill.Delete", $"billId={billId}");
             return ServiceResult.Ok();
         }
         catch (DbUpdateException ex)
@@ -144,6 +154,8 @@ public class BillService : IBillService
 
         try
         {
+            await using var tx = await _bills.BeginTransactionAsync(IsolationLevel.RepeatableRead);
+
             var bill = await _bills.FindAsync(payment.BillId);
             if (bill is null)
             {
@@ -166,6 +178,9 @@ public class BillService : IBillService
             bill.Status = ComputeStatus(bill.TotalAmount, newPaid);
 
             await _payments.SaveChangesAsync();
+            await tx.CommitAsync();
+            AppLogger.Audit("Payment.Add",
+                $"paymentId={payment.PaymentId} billId={bill.BillId} amount={payment.AmountPaid:F2} method='{payment.PaymentMethod}'");
             return ServiceResult<Payment>.Ok(payment);
         }
         catch (DbUpdateException ex)
@@ -177,6 +192,54 @@ public class BillService : IBillService
             return ServiceResult<Payment>.Fail(DbErrorHelper.Connection(ex));
         }
     }
+
+    public async Task<ServiceResult> VoidPaymentAsync(int paymentId)
+    {
+        if (!Permissions.CanVoidPayments)
+        {
+            return ServiceResult.Fail(Permissions.AdminOnly("void payments"));
+        }
+
+        try
+        {
+            await using var tx = await _bills.BeginTransactionAsync(IsolationLevel.RepeatableRead);
+
+            var payment = await _payments.FindAsync(paymentId);
+            if (payment is null)
+            {
+                return ServiceResult.Fail("This payment no longer exists.");
+            }
+
+            var bill = await _bills.FindAsync(payment.BillId);
+            if (bill is null)
+            {
+                return ServiceResult.Fail("The parent bill no longer exists.");
+            }
+
+            var totalPaid = await _payments.SumForBillAsync(bill.BillId);
+            var remainingPaid = Math.Max(0m, totalPaid - payment.AmountPaid);
+
+            _payments.Remove(payment);
+            bill.Status = ComputeStatus(bill.TotalAmount, remainingPaid);
+
+            await _payments.SaveChangesAsync();
+            await tx.CommitAsync();
+            AppLogger.Audit("Payment.Void",
+                $"paymentId={paymentId} billId={bill.BillId} amount={payment.AmountPaid:F2}");
+            return ServiceResult.Ok();
+        }
+        catch (DbUpdateException ex)
+        {
+            return ServiceResult.Fail(DbErrorHelper.Database(ex));
+        }
+        catch (DbException ex)
+        {
+            return ServiceResult.Fail(DbErrorHelper.Connection(ex));
+        }
+    }
+
+    public Task<BillReceiptDto?> GetReceiptAsync(int billId)
+        => _bills.GetReceiptAsync(billId);
 
     // ------------------------------------------------------------------ rules
 

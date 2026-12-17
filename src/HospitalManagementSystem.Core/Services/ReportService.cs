@@ -97,6 +97,84 @@ public class ReportService : IReportService
         return rows.OrderByDescending(r => r.TotalPaid).ToList();
     }
 
+    public async Task<IReadOnlyList<AdmissionSummaryRow>> GetAdmissionReportAsync(DateTime from, DateTime to)
+    {
+        var (start, end) = Normalize(from, to);
+
+        var rows = await _db.Admissions
+            .AsNoTracking()
+            .Where(a => (a.AdmissionDate >= start && a.AdmissionDate < end) || a.DischargeDate == null)
+            .Select(a => new
+            {
+                a.Ward,
+                a.AdmissionDate,
+                a.DischargeDate
+            })
+            .ToListAsync();
+
+        var today = DateTime.Today;
+
+        return rows
+            .GroupBy(a => a.Ward)
+            .Select(g =>
+            {
+                var inPeriod = g.Count(a => a.AdmissionDate >= start && a.AdmissionDate < end);
+                var active = g.Count(a => a.DischargeDate == null);
+                var discharged = g.Count(a => a.DischargeDate >= start && a.DischargeDate < end);
+                var avgDays = g.Average(a =>
+                {
+                    var endDate = (a.DischargeDate ?? today).Date;
+                    return Math.Max(1, (endDate - a.AdmissionDate.Date).Days + 1);
+                });
+
+                return new AdmissionSummaryRow(
+                    g.Key,
+                    inPeriod,
+                    active,
+                    discharged,
+                    Math.Round(avgDays, 1));
+            })
+            .OrderByDescending(r => r.CurrentlyActive)
+            .ThenByDescending(r => r.AdmissionsInPeriod)
+            .ThenBy(r => r.Ward)
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<OutstandingBillRow>> GetOutstandingBillsReportAsync()
+    {
+        var today = DateTime.Today;
+
+        var rows = await _db.Bills
+            .AsNoTracking()
+            .Where(b => b.Status != Bill.StatusPaid)
+            .Select(b => new
+            {
+                b.BillId,
+                b.BillDate,
+                PatientName = b.Patient.FullName,
+                b.ServiceDescription,
+                b.TotalAmount,
+                PaidAmount = b.Payments.Sum(p => p.AmountPaid),
+                b.Status
+            })
+            .ToListAsync();
+
+        return rows
+            .Select(b => new OutstandingBillRow(
+                b.BillId,
+                b.BillDate,
+                b.PatientName,
+                b.ServiceDescription,
+                b.TotalAmount,
+                b.PaidAmount,
+                b.TotalAmount - b.PaidAmount,
+                b.Status,
+                Math.Max(0, (today - b.BillDate.Date).Days)))
+            .OrderByDescending(r => r.OutstandingBalance)
+            .ThenBy(r => r.BillDate)
+            .ToList();
+    }
+
     public async Task<ReportSummary> GetSummaryAsync(DateTime from, DateTime to)
     {
         var (start, end) = Normalize(from, to);

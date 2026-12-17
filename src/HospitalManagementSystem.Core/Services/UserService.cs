@@ -56,8 +56,10 @@ public class UserService : IUserService
             }
 
             user.PasswordHash = PasswordHasher.Hash(password);
+            user.CreatedAt = DateTime.UtcNow;
             await _users.AddAsync(user);
             await _users.SaveChangesAsync();
+            AppLogger.Audit("User.Create", $"userId={user.UserId} username='{user.Username}' role='{user.Role}'");
             return ServiceResult<User>.Ok(user);
         }
         catch (DbUpdateException ex)
@@ -124,6 +126,8 @@ public class UserService : IUserService
             existing.IsActive = user.IsActive;
 
             await _users.SaveChangesAsync();
+            AppLogger.Audit("User.Update",
+                $"userId={existing.UserId} username='{existing.Username}' role='{existing.Role}' active={existing.IsActive}");
             return ServiceResult.Ok();
         }
         catch (DbUpdateException ex)
@@ -159,6 +163,7 @@ public class UserService : IUserService
 
             existing.PasswordHash = PasswordHasher.Hash(newPassword);
             await _users.SaveChangesAsync();
+            AppLogger.Audit("User.ResetPassword", $"userId={existing.UserId} username='{existing.Username}'");
             return ServiceResult.Ok();
         }
         catch (DbUpdateException ex)
@@ -206,6 +211,7 @@ public class UserService : IUserService
 
             existing.PasswordHash = PasswordHasher.Hash(newPassword);
             await _users.SaveChangesAsync();
+            AppLogger.Audit("User.ChangeOwnPassword", $"userId={existing.UserId} username='{existing.Username}'");
             return ServiceResult.Ok();
         }
         catch (DbUpdateException ex)

@@ -24,6 +24,13 @@ public class PatientService : IPatientService
             : await _patients.SearchAsync(term.Trim());
     }
 
+    public Task<PatientSummaryDto?> GetSummaryAsync(int patientId)
+        => _patients.GetSummaryAsync(patientId);
+
+    public Task<IReadOnlyList<Patient>> FindPotentialDuplicatesAsync(
+        string fullName, DateTime dateOfBirth, string phoneNumber, int excludePatientId = 0)
+        => _patients.FindPotentialDuplicatesAsync(fullName, dateOfBirth, phoneNumber, excludePatientId);
+
     public async Task<ServiceResult<Patient>> SaveAsync(Patient patient, bool isNew)
     {
         var validationError = Validate(patient);
@@ -61,6 +68,7 @@ public class PatientService : IPatientService
             }
 
             await _patients.SaveChangesAsync();
+            AppLogger.Audit(isNew ? "Patient.Create" : "Patient.Update", $"patientId={patient.PatientId} name='{patient.FullName}'");
             return ServiceResult<Patient>.Ok(patient);
         }
         catch (DbUpdateException ex)
@@ -103,6 +111,7 @@ public class PatientService : IPatientService
 
             _patients.Remove(patient);
             await _patients.SaveChangesAsync();
+            AppLogger.Audit("Patient.Delete", $"patientId={patientId} name='{patient.FullName}'");
             return ServiceResult.Ok();
         }
         catch (DbUpdateException ex)

@@ -62,6 +62,12 @@ public class DoctorService : IDoctorService
                 return ServiceResult<Doctor>.Fail("Please select a department.");
             }
 
+            if (await _doctors.EmailExistsAsync(doctor.Email, isNew ? 0 : doctor.DoctorId))
+            {
+                return ServiceResult<Doctor>.Fail(
+                    $"A doctor with e-mail '{doctor.Email}' already exists. Use a different e-mail address.");
+            }
+
             if (isNew)
             {
                 await _doctors.AddAsync(doctor);
@@ -83,6 +89,7 @@ public class DoctorService : IDoctorService
             }
 
             await _doctors.SaveChangesAsync();
+            AppLogger.Audit(isNew ? "Doctor.Create" : "Doctor.Update", $"doctorId={doctor.DoctorId} name='{doctor.FullName}'");
             return ServiceResult<Doctor>.Ok(doctor);
         }
         catch (DbUpdateException ex)
@@ -121,6 +128,7 @@ public class DoctorService : IDoctorService
 
             _doctors.Remove(doctor);
             await _doctors.SaveChangesAsync();
+            AppLogger.Audit("Doctor.Delete", $"doctorId={doctorId} name='{doctor.FullName}'");
             return ServiceResult.Ok();
         }
         catch (DbUpdateException ex)

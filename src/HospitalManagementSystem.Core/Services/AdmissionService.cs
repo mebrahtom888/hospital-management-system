@@ -70,6 +70,15 @@ public class AdmissionService : IAdmissionService
                 }
 
                 admission.DischargeDate = null; // a new admission is always active
+                var roomConflict = await _admissions.FindActiveInRoomAsync(
+                    admission.Ward, admission.RoomNumber);
+                if (roomConflict is not null)
+                {
+                    return ServiceResult<Admission>.Fail(
+                        $"Room {admission.Ward} / {admission.RoomNumber} is already occupied by {roomConflict.PatientName} " +
+                        $"(Admission #{roomConflict.AdmissionId}). Choose a free room or discharge the current occupant first.");
+                }
+
                 await _admissions.AddAsync(admission);
             }
             else
@@ -101,6 +110,15 @@ public class AdmissionService : IAdmissionService
                     }
                 }
 
+                var roomConflict = await _admissions.FindActiveInRoomAsync(
+                    admission.Ward, admission.RoomNumber, excludeAdmissionId: existing.AdmissionId);
+                if (roomConflict is not null)
+                {
+                    return ServiceResult<Admission>.Fail(
+                        $"Room {admission.Ward} / {admission.RoomNumber} is already occupied by {roomConflict.PatientName} " +
+                        $"(Admission #{roomConflict.AdmissionId}).");
+                }
+
                 existing.PatientId = admission.PatientId;
                 existing.AdmissionDate = admission.AdmissionDate;
                 existing.Ward = admission.Ward;
@@ -110,6 +128,8 @@ public class AdmissionService : IAdmissionService
             }
 
             await _admissions.SaveChangesAsync();
+            AppLogger.Audit(isNew ? "Admission.Admit" : "Admission.Update",
+                $"admissionId={admission.AdmissionId} patientId={admission.PatientId} ward='{admission.Ward}' room='{admission.RoomNumber}'");
             return ServiceResult<Admission>.Ok(admission);
         }
         catch (DbUpdateException ex)
@@ -155,6 +175,7 @@ public class AdmissionService : IAdmissionService
 
             admission.DischargeDate = discharge;
             await _admissions.SaveChangesAsync();
+            AppLogger.Audit("Admission.Discharge", $"admissionId={admissionId} dischargeDate='{discharge:yyyy-MM-dd HH:mm}'");
             return ServiceResult.Ok();
         }
         catch (DbUpdateException ex)

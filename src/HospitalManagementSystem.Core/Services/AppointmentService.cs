@@ -44,6 +44,14 @@ public class AppointmentService : IAppointmentService
         return doctors.Select(d => new SelectionOption(d.DoctorId, d.FullName)).ToList();
     }
 
+    public Task<IReadOnlyList<DoctorSlotDto>> GetDoctorDayScheduleAsync(int doctorId, DateTime date)
+        => _appointments.GetDoctorDayScheduleAsync(doctorId, date);
+
+    public Task<AppointmentConflict?> FindPatientOverlapAsync(
+        int patientId, DateTime dateTime, int excludeAppointmentId = 0)
+        => _appointments.FindPatientOverlapAsync(
+            patientId, dateTime, AppConfig.AppointmentConflictMinutes, excludeAppointmentId);
+
     public async Task<ServiceResult<Appointment>> SaveAsync(Appointment appointment, bool isNew)
     {
         var validationError = Validate(appointment, isNew);
@@ -120,6 +128,8 @@ public class AppointmentService : IAppointmentService
             }
 
             await _appointments.SaveChangesAsync();
+            AppLogger.Audit(isNew ? "Appointment.Create" : "Appointment.Reschedule",
+                $"appointmentId={appointment.AppointmentId} patientId={appointment.PatientId} doctorId={appointment.DoctorId} at='{appointment.AppointmentDateTime:yyyy-MM-dd HH:mm}'");
             return ServiceResult<Appointment>.Ok(appointment);
         }
         catch (DbUpdateException ex)
@@ -155,6 +165,7 @@ public class AppointmentService : IAppointmentService
 
             appointment.Status = newStatus;
             await _appointments.SaveChangesAsync();
+            AppLogger.Audit("Appointment.Status", $"appointmentId={appointmentId} status='{newStatus}'");
             return ServiceResult.Ok();
         }
         catch (DbUpdateException ex)

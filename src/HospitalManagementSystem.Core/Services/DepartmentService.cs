@@ -76,6 +76,7 @@ public class DepartmentService : IDepartmentService
             }
 
             await _departments.SaveChangesAsync();
+            AppLogger.Audit(isNew ? "Department.Create" : "Department.Update", $"departmentId={department.DepartmentId} name='{department.Name}'");
             return ServiceResult<Department>.Ok(department);
         }
         catch (DbUpdateException ex)
@@ -116,6 +117,7 @@ public class DepartmentService : IDepartmentService
 
             _departments.Remove(department);
             await _departments.SaveChangesAsync();
+            AppLogger.Audit("Department.Delete", $"departmentId={departmentId} name='{department.Name}'");
             return ServiceResult.Ok();
         }
         catch (DbUpdateException ex)
