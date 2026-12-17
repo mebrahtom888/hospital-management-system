@@ -21,8 +21,6 @@ public class LoginForm : Form
     private readonly Button _btnCancel = new();
 
     private Panel _card = null!;
-    private Panel _brandPanel = null!;
-    private Panel _body = null!;
     private Image? _backgroundImage;
 
     public LoginForm(IAuthService authService)
@@ -71,6 +69,18 @@ public class LoginForm : Form
             _backgroundImage = Image.FromFile(imagePath);
         }
 
+        // Paint image directly on the FORM so nothing covers it
+        Paint += (_, e) =>
+        {
+            var g = e.Graphics;
+            if (_backgroundImage is not null)
+            {
+                g.DrawImage(_backgroundImage, 0, 0, ClientSize.Width, ClientSize.Height);
+            }
+            using var overlay = new SolidBrush(Color.FromArgb(110, 8, 24, 52));
+            g.FillRectangle(overlay, ClientRectangle);
+        };
+
         // ---- Custom title bar ----
         var titleBar = new Panel
         {
@@ -87,6 +97,7 @@ public class LoginForm : Form
             Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
             ForeColor = Color.White,
             AutoSize = true,
+            BackColor = AppTheme.Primary,
             Location = new Point(16, 10)
         };
         lblTitle.MouseDown += titleBar_MouseDown;
@@ -119,44 +130,7 @@ public class LoginForm : Form
         titleBar.Controls.Add(btnMax);
         titleBar.Controls.Add(btnClose);
 
-        // ---- Body paints image + light overlay once ----
-        _body = new Panel
-        {
-            Dock = DockStyle.Fill,
-            BackColor = AppTheme.PrimaryDark
-        };
-        _body.GetType().GetProperty("DoubleBuffered",
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
-            ?.SetValue(_body, true);
-
-        _body.Paint += (_, e) =>
-        {
-            var g = e.Graphics;
-            if (_backgroundImage is not null)
-            {
-                g.DrawImage(_backgroundImage, 0, 0, _body.Width, _body.Height);
-            }
-            // Light overlay only (image remains clearly visible)
-            using var overlayBrush = new SolidBrush(Color.FromArgb(95, 8, 24, 52));
-            g.FillRectangle(overlayBrush, _body.ClientRectangle);
-        };
-
-        // ---- Left branding panel: painted semi-transparent, image shows through ----
-        _brandPanel = new Panel
-        {
-            Dock = DockStyle.Left,
-            Width = 480,
-            BackColor = AppTheme.PrimaryDark
-        };
-        _brandPanel.GetType().GetProperty("DoubleBuffered",
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
-            ?.SetValue(_brandPanel, true);
-        _brandPanel.Paint += (_, e) =>
-        {
-            using var brush = new SolidBrush(Color.FromArgb(150, 10, 26, 58));
-            e.Graphics.FillRectangle(brush, _brandPanel.ClientRectangle);
-        };
-
+        // ---- Left branding: placed directly on the form (image visible around it) ----
         var lblLogo = new Label
         {
             Text = "HMS",
@@ -164,7 +138,7 @@ public class LoginForm : Form
             ForeColor = Color.FromArgb(120, 235, 255),
             BackColor = Color.Transparent,
             AutoSize = true,
-            Location = new Point(44, 76)
+            Location = new Point(44, 110)
         };
 
         var lblHospital = new Label
@@ -175,7 +149,7 @@ public class LoginForm : Form
             BackColor = Color.Transparent,
             AutoSize = false,
             Size = new Size(390, 56),
-            Location = new Point(46, 230)
+            Location = new Point(46, 260)
         };
 
         var lblTagline = new Label
@@ -186,7 +160,7 @@ public class LoginForm : Form
             BackColor = Color.Transparent,
             AutoSize = false,
             Size = new Size(390, 54),
-            Location = new Point(46, 296)
+            Location = new Point(46, 326)
         };
 
         var lblFeatures = new Label
@@ -197,35 +171,19 @@ public class LoginForm : Form
             BackColor = Color.Transparent,
             AutoSize = false,
             Size = new Size(390, 150),
-            Location = new Point(46, 370)
+            Location = new Point(46, 400)
         };
 
-        _brandPanel.Controls.Add(lblLogo);
-        _brandPanel.Controls.Add(lblHospital);
-        _brandPanel.Controls.Add(lblTagline);
-        _brandPanel.Controls.Add(lblFeatures);
-
-        // ---- Right login area: semi-transparent, image shows through ----
-        var rightArea = new Panel
-        {
-            Dock = DockStyle.Fill,
-            BackColor = AppTheme.PrimaryDark
-        };
-        rightArea.GetType().GetProperty("DoubleBuffered",
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
-            ?.SetValue(rightArea, true);
-        rightArea.Paint += (_, e) =>
-        {
-            using var brush = new SolidBrush(Color.FromArgb(70, 8, 24, 52));
-            e.Graphics.FillRectangle(brush, rightArea.ClientRectangle);
-        };
-
+        // ---- Login card (light, solid, on top of image) ----
         _card = new Panel
         {
             Size = new Size(420, 460),
-            BackColor = Color.FromArgb(240, 250, 252, 255), // light frosted card
+            BackColor = Color.FromArgb(245, 250, 252, 255),
             Padding = new Padding(20)
         };
+        _card.GetType().GetProperty("DoubleBuffered",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            ?.SetValue(_card, true);
         _card.Paint += (_, e) =>
         {
             using var pen = new Pen(Color.FromArgb(120, 160, 210), 1);
@@ -374,8 +332,6 @@ public class LoginForm : Form
         _card.Controls.Add(lnkForgot);
         _card.Controls.Add(lblSecurity);
 
-        rightArea.Controls.Add(_card);
-
         var lblFooter = new Label
         {
             Text = "© 2026 HOSPITAL MANAGEMENT SYSTEM. All rights reserved.",
@@ -385,28 +341,27 @@ public class LoginForm : Form
             AutoSize = true,
             Location = new Point(24, 0)
         };
-        rightArea.Controls.Add(lblFooter);
 
         void LayoutResponsive()
         {
-            int desiredBrand = Math.Clamp((int)(_body.ClientSize.Width * 0.48), 400, 520);
-            _brandPanel.Width = desiredBrand;
-
-            int x = (rightArea.ClientSize.Width - _card.Width) / 2;
-            int y = (rightArea.ClientSize.Height - _card.Height) / 2;
-            _card.Location = new Point(Math.Max(16, x), Math.Max(16, y));
-            lblFooter.Location = new Point(24, Math.Max(0, rightArea.ClientSize.Height - 26));
+            int x = (ClientSize.Width - _card.Width) / 2 + 120; // push card right of branding
+            int y = (ClientSize.Height - _card.Height) / 2 + 20;
+            x = Math.Min(x, ClientSize.Width - _card.Width - 24);
+            y = Math.Max(24, y);
+            _card.Location = new Point(x, y);
+            lblFooter.Location = new Point(ClientSize.Width - lblFooter.Width - 24,
+                                           ClientSize.Height - lblFooter.Height - 12);
         }
 
-        _body.Resize += (_, _) => LayoutResponsive();
-        rightArea.Resize += (_, _) => LayoutResponsive();
+        Resize += (_, _) => LayoutResponsive();
 
-        _body.Controls.Add(_brandPanel);
-        _body.Controls.Add(rightArea);
-        _brandPanel.BringToFront();
-        rightArea.BringToFront();
-
-        Controls.Add(_body);
+        // Add labels directly to the FORM so the image is visible around them
+        Controls.Add(lblLogo);
+        Controls.Add(lblHospital);
+        Controls.Add(lblTagline);
+        Controls.Add(lblFeatures);
+        Controls.Add(_card);
+        Controls.Add(lblFooter);
         Controls.Add(titleBar);
 
         Shown += (_, _) => LayoutResponsive();
