@@ -35,7 +35,7 @@ public class LoginForm : Form
         Size = new Size(1000, 700);
         MinimumSize = new Size(820, 620);
         StartPosition = FormStartPosition.CenterScreen;
-        BackColor = AppTheme.Background;
+        BackColor = AppTheme.PrimaryDark;
         Font = new Font("Segoe UI", 10F);
 
         // ---- Borderless rounded shell ----
@@ -121,11 +121,11 @@ public class LoginForm : Form
             body.BackgroundImageLayout = ImageLayout.Stretch;
         }
 
-        // Dark translucent overlay so the text stays readable over the photo
+        // Stronger dark overlay so white text is always readable over a bright/white photo
         var overlay = new Panel
         {
             Dock = DockStyle.Fill,
-            BackColor = Color.FromArgb(165, 16, 42, 84)
+            BackColor = Color.FromArgb(205, 10, 28, 58)
         };
         body.Controls.Add(overlay);
 
@@ -162,7 +162,7 @@ public class LoginForm : Form
         {
             Text = "One place for patients, doctors, appointments,\r\nadmissions, billing and reports.",
             Font = new Font("Segoe UI", 10F),
-            ForeColor = AppTheme.TextLight,
+            ForeColor = Color.FromArgb(215, 230, 250),
             BackColor = Color.Transparent,
             AutoSize = false,
             Size = new Size(390, 54),
@@ -173,7 +173,7 @@ public class LoginForm : Form
         {
             Text = "•  Register and manage patients\n•  Schedule and track appointments\n•  Record admissions, rooms and discharges\n•  Manage billing, payments and balances\n•  Generate reports and summaries",
             Font = new Font("Segoe UI", 9.5F),
-            ForeColor = Color.FromArgb(215, 225, 240),
+            ForeColor = Color.FromArgb(200, 220, 245),
             BackColor = Color.Transparent,
             AutoSize = false,
             Size = new Size(390, 150),
@@ -192,15 +192,16 @@ public class LoginForm : Form
             BackColor = Color.Transparent
         };
 
+        // Dark navy translucent card so login form is readable on any photo
         _card = new Panel
         {
             Size = new Size(420, 460),
-            BackColor = AppTheme.Surface,
+            BackColor = Color.FromArgb(235, 18, 36, 70),
             Padding = new Padding(20)
         };
         _card.Paint += (_, e) =>
         {
-            using var pen = new Pen(AppTheme.Border);
+            using var pen = new Pen(Color.FromArgb(70, 120, 180), 1);
             e.Graphics.DrawRectangle(pen, 0, 0, _card.Width - 1, _card.Height - 1);
         };
 
@@ -208,7 +209,8 @@ public class LoginForm : Form
         {
             Text = "Welcome Back",
             Font = new Font("Segoe UI", 18F, FontStyle.Bold),
-            ForeColor = AppTheme.TextDark,
+            ForeColor = Color.White,
+            BackColor = Color.Transparent,
             AutoSize = true,
             Location = new Point(24, 20)
         };
@@ -217,7 +219,8 @@ public class LoginForm : Form
         {
             Text = "Sign in to access your hospital workspace.",
             Font = new Font("Segoe UI", 9.5F),
-            ForeColor = AppTheme.TextMuted,
+            ForeColor = Color.FromArgb(200, 215, 235),
+            BackColor = Color.Transparent,
             AutoSize = true,
             Location = new Point(26, 70)
         };
@@ -228,13 +231,16 @@ public class LoginForm : Form
             Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
             AutoSize = true,
             Location = new Point(24, 112),
-            ForeColor = AppTheme.TextDark
+            ForeColor = Color.FromArgb(225, 235, 250),
+            BackColor = Color.Transparent
         };
 
         _txtUsername.Location = new Point(24, 138);
         _txtUsername.Size = new Size(370, 30);
         _txtUsername.MaxLength = 50;
         _txtUsername.Font = new Font("Segoe UI", 10.5F);
+        _txtUsername.BackColor = Color.FromArgb(30, 50, 90);
+        _txtUsername.ForeColor = Color.White;
         _txtUsername.BorderStyle = BorderStyle.FixedSingle;
         _txtUsername.PlaceholderText = "Enter your username or email";
 
@@ -244,7 +250,8 @@ public class LoginForm : Form
             Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
             AutoSize = true,
             Location = new Point(24, 184),
-            ForeColor = AppTheme.TextDark
+            ForeColor = Color.FromArgb(225, 235, 250),
+            BackColor = Color.Transparent
         };
 
         _txtPassword.Location = new Point(24, 210);
@@ -252,13 +259,16 @@ public class LoginForm : Form
         _txtPassword.UseSystemPasswordChar = true;
         _txtPassword.MaxLength = 100;
         _txtPassword.Font = new Font("Segoe UI", 10.5F);
+        _txtPassword.BackColor = Color.FromArgb(30, 50, 90);
+        _txtPassword.ForeColor = Color.White;
         _txtPassword.BorderStyle = BorderStyle.FixedSingle;
         _txtPassword.PlaceholderText = "Enter your password";
 
         _chkShowPassword.Text = "Show password";
         _chkShowPassword.AutoSize = true;
         _chkShowPassword.Location = new Point(26, 250);
-        _chkShowPassword.ForeColor = AppTheme.TextMuted;
+        _chkShowPassword.ForeColor = Color.FromArgb(200, 215, 235);
+        _chkShowPassword.BackColor = Color.Transparent;
         _chkShowPassword.Font = new Font("Segoe UI", 9F);
         _chkShowPassword.CheckedChanged += (_, _) =>
             _txtPassword.UseSystemPasswordChar = !_chkShowPassword.Checked;
@@ -266,7 +276,8 @@ public class LoginForm : Form
         _lblError.AutoSize = false;
         _lblError.Location = new Point(24, 278);
         _lblError.Size = new Size(370, 34);
-        _lblError.ForeColor = AppTheme.Danger;
+        _lblError.ForeColor = Color.FromArgb(255, 120, 130);
+        _lblError.BackColor = Color.Transparent;
         _lblError.Font = new Font("Segoe UI", 9F);
 
         _btnLogin.Text = "Sign In";
@@ -274,7 +285,7 @@ public class LoginForm : Form
         _btnLogin.Size = new Size(180, 44);
         _btnLogin.FlatStyle = FlatStyle.Flat;
         _btnLogin.FlatAppearance.BorderSize = 0;
-        _btnLogin.BackColor = AppTheme.Primary;
+        _btnLogin.BackColor = Color.FromArgb(0, 150, 136); // accent teal
         _btnLogin.ForeColor = Color.White;
         _btnLogin.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
         _btnLogin.Cursor = Cursors.Hand;
@@ -284,9 +295,9 @@ public class LoginForm : Form
         _btnCancel.Location = new Point(214, 318);
         _btnCancel.Size = new Size(180, 44);
         _btnCancel.FlatStyle = FlatStyle.Flat;
-        _btnCancel.FlatAppearance.BorderColor = AppTheme.Border;
-        _btnCancel.BackColor = AppTheme.Surface;
-        _btnCancel.ForeColor = AppTheme.TextDark;
+        _btnCancel.FlatAppearance.BorderColor = Color.FromArgb(100, 140, 190);
+        _btnCancel.BackColor = Color.Transparent;
+        _btnCancel.ForeColor = Color.White;
         _btnCancel.Cursor = Cursors.Hand;
         _btnCancel.Click += (_, _) =>
         {
@@ -299,9 +310,10 @@ public class LoginForm : Form
             Text = "Forgot Password?",
             AutoSize = true,
             Location = new Point(26, 376),
-            LinkColor = AppTheme.Primary,
-            ActiveLinkColor = AppTheme.Accent,
+            LinkColor = Color.FromArgb(130, 200, 255),
+            ActiveLinkColor = Color.White,
             Font = new Font("Segoe UI", 9F),
+            BackColor = Color.Transparent,
             Cursor = Cursors.Hand
         };
         lnkForgot.LinkClicked += (_, _) =>
@@ -316,7 +328,8 @@ public class LoginForm : Form
         {
             Text = "Authorized Personnel Only",
             Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
-            ForeColor = AppTheme.TextMuted,
+            ForeColor = Color.FromArgb(180, 200, 225),
+            BackColor = Color.Transparent,
             AutoSize = true,
             Location = new Point(24, 412)
         };
@@ -340,7 +353,7 @@ public class LoginForm : Form
         {
             Text = "© 2026 HOSPITAL MANAGEMENT SYSTEM. All rights reserved.",
             Font = new Font("Segoe UI", 8.5F),
-            ForeColor = AppTheme.TextLight,
+            ForeColor = Color.FromArgb(200, 215, 235),
             BackColor = Color.Transparent,
             AutoSize = true,
             Location = new Point(24, 0)
@@ -361,7 +374,6 @@ public class LoginForm : Form
         body.Resize += (_, _) => LayoutResponsive();
         rightArea.Resize += (_, _) => LayoutResponsive();
 
-        // Add overlay first, then panels on top
         body.Controls.Add(_brandPanel);
         body.Controls.Add(rightArea);
         _brandPanel.BringToFront();
