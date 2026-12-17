@@ -31,8 +31,8 @@ public class LoginForm : Form
     private void BuildUi()
     {
         Text = "Hospital Management System - Login";
-        Size = new Size(980, 650);
-        MinimumSize = new Size(800, 590);
+        Size = new Size(1000, 680);
+        MinimumSize = new Size(820, 600);
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = AppTheme.Background;
         Font = new Font("Segoe UI", 10F);
@@ -113,31 +113,32 @@ public class LoginForm : Form
             BackColor = AppTheme.Background
         };
 
-        // ---- Left branding panel with rich text ----
+        // ---- Left branding panel (spacious, extra gap under HMS) ----
         _brandPanel = new Panel
         {
             Dock = DockStyle.Left,
-            Width = 460,
+            Width = 480,
             BackColor = AppTheme.PrimaryDark
         };
 
         var lblLogo = new Label
         {
             Text = "HMS",
-            Font = new Font("Segoe UI", 46F, FontStyle.Bold),
+            Font = new Font("Segoe UI", 50F, FontStyle.Bold),
             ForeColor = Color.White,
             AutoSize = true,
-            Location = new Point(40, 80)
+            Location = new Point(44, 76)
         };
 
+        // Big vertical gap between HMS and the text below it
         var lblHospital = new Label
         {
             Text = AppConfig.HospitalName,
-            Font = new Font("Segoe UI", 14F, FontStyle.Bold),
+            Font = new Font("Segoe UI", 15F, FontStyle.Bold),
             ForeColor = Color.White,
             AutoSize = false,
-            Size = new Size(380, 56),
-            Location = new Point(42, 174)
+            Size = new Size(390, 60),
+            Location = new Point(46, 230)
         };
 
         var lblSystemName = new Label
@@ -146,18 +147,18 @@ public class LoginForm : Form
             Font = new Font("Segoe UI", 13F, FontStyle.Bold),
             ForeColor = Color.FromArgb(180, 220, 255),
             AutoSize = false,
-            Size = new Size(380, 34),
-            Location = new Point(42, 236)
+            Size = new Size(390, 36),
+            Location = new Point(46, 302)
         };
 
         var lblTagline = new Label
         {
-            Text = "One place for patients, doctors, appointments, admissions, billing and reports.",
+            Text = "One place for patients, doctors, appointments,\r\nadmissions, billing and reports.",
             Font = new Font("Segoe UI", 10F),
             ForeColor = AppTheme.TextLight,
             AutoSize = false,
-            Size = new Size(380, 48),
-            Location = new Point(42, 280)
+            Size = new Size(390, 54),
+            Location = new Point(46, 352)
         };
 
         var lblFeatures = new Label
@@ -166,8 +167,8 @@ public class LoginForm : Form
             Font = new Font("Segoe UI", 9.5F),
             ForeColor = Color.FromArgb(215, 225, 240),
             AutoSize = false,
-            Size = new Size(380, 140),
-            Location = new Point(42, 344)
+            Size = new Size(390, 150),
+            Location = new Point(46, 430)
         };
 
         _brandPanel.Controls.Add(lblLogo);
@@ -308,7 +309,7 @@ public class LoginForm : Form
 
         void LayoutResponsive()
         {
-            int desiredBrand = Math.Clamp((int)(body.ClientSize.Width * 0.46), 380, 500);
+            int desiredBrand = Math.Clamp((int)(body.ClientSize.Width * 0.48), 400, 520);
             _brandPanel.Width = desiredBrand;
 
             int x = (rightArea.ClientSize.Width - _card.Width) / 2;
