@@ -142,7 +142,9 @@ public class LoginForm : Form
 
         var lblHint = new Label
         {
-            Text = "Default account: admin / Admin@123",
+            Text = AppConfig.ShowDemoHint
+                ? "Demo account: admin / Admin@123"
+                : "Sign in with your assigned staff or administrator credentials.",
             AutoSize = true,
             Location = new Point(40, 460),
             ForeColor = AppTheme.TextMuted,

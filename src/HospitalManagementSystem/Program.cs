@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using HospitalManagementSystem.Data;
 using HospitalManagementSystem.Forms;
 using HospitalManagementSystem.Repositories;
@@ -16,6 +17,13 @@ static class Program
     [STAThread]
     static void Main()
     {
+        // Under Wine, native SqlClient SNI fails to resolve 'localhost' and may
+        // fail SSPI/NTLM calls; managed networking works reliably under Wine.
+        if (IsRunningUnderWine())
+        {
+            AppContext.SetSwitch("Switch.Microsoft.Data.SqlClient.UseManagedNetworkingOnWindows", true);
+        }
+
         ApplicationConfiguration.Initialize();
 
         // Global safety net: any unhandled exception is written to the daily
@@ -85,11 +93,10 @@ static class Program
                 }
             }
 
-            // 2) Main dashboard (closes with OK when the user logs out)
+            // 2) Main shell (closes with OK when the user logs out)
             using (var scope = serviceProvider.CreateScope())
             {
-                var dashboardService = scope.ServiceProvider.GetRequiredService<IDashboardService>();
-                using var dashboardForm = new DashboardForm(dashboardService, serviceProvider);
+                using var dashboardForm = new DashboardForm(serviceProvider);
 
                 if (dashboardForm.ShowDialog() != DialogResult.OK)
                 {
@@ -115,11 +122,11 @@ static class Program
         }
         catch (Exception ex)
         {
+            AppLogger.LogError("StartupDatabase", ex);
             MessageBox.Show(
                 "The database could not be reached.\n\n" +
                 $"{ex.Message}\n\n" +
-                "Start SQL Server first:\n" +
-                "    sudo docker compose up -d\n\n" +
+                "Verify that SQL Server is running and appsettings.json is configured.\n\n" +
                 "The application will now close.",
                 "Database Connection Error",
                 MessageBoxButtons.OK,
@@ -128,4 +135,8 @@ static class Program
             return false;
         }
     }
+
+    private static bool IsRunningUnderWine()
+        => NativeLibrary.TryLoad("ntdll.dll", out var ntdll)
+           && NativeLibrary.TryGetExport(ntdll, "wine_get_version", out _);
 }

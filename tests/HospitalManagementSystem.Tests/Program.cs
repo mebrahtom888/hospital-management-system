@@ -2,9 +2,15 @@ using HospitalManagementSystem.Data;
 using HospitalManagementSystem.Models;
 using HospitalManagementSystem.Repositories;
 using HospitalManagementSystem.Services;
+using HospitalManagementSystem.Tests;
 using HospitalManagementSystem.Utilities;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Cryptography;
+
+if (args.Contains("--unit", StringComparer.OrdinalIgnoreCase))
+{
+    return await OfflineUnitTests.RunAsync();
+}
 
 var failures = 0;
 void Check(string name, bool condition)
@@ -284,8 +290,8 @@ var duplicateEmail = await doctors.SaveAsync(new Doctor
     FullName = "Dr. Duplicate", Specialization = "X", PhoneNumber = "0711000009",
     Email = "alice.mensah@hms.example", DepartmentId = departments[0].DepartmentId
 }, isNew: true);
-Check("duplicate e-mail blocked by unique index", !duplicateEmail.Success
-      && duplicateEmail.ErrorMessage.Contains("database error"));
+Check("duplicate e-mail blocked cleanly before insert", !duplicateEmail.Success
+      && duplicateEmail.ErrorMessage.Contains("already exists"));
 db.ChangeTracker.Clear(); // the rejected entity must not stay queued for the next save
 
 newDoctor.Specialization = "Neuroscience";
