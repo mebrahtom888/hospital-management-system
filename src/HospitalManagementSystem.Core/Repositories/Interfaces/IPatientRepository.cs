@@ -1,4 +1,5 @@
 using HospitalManagementSystem.Models;
+using HospitalManagementSystem.Services;
 
 namespace HospitalManagementSystem.Repositories;
 
@@ -15,4 +16,11 @@ public interface IPatientRepository : IRepository<Patient>
 
     /// <summary>Counts of appointments / admissions / bills used to protect deletes.</summary>
     Task<PatientRelations> GetRelationsAsync(int patientId);
+
+    /// <summary>Full patient 360 summary for the profile panel.</summary>
+    Task<PatientSummaryDto?> GetSummaryAsync(int patientId);
+
+    /// <summary>Finds existing patients with matching phone or matching name+DOB.</summary>
+    Task<IReadOnlyList<Patient>> FindPotentialDuplicatesAsync(
+        string fullName, DateTime dateOfBirth, string phoneNumber, int excludePatientId = 0);
 }

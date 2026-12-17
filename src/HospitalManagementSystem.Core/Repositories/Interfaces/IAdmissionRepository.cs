@@ -14,5 +14,9 @@ public interface IAdmissionRepository : IRepository<Admission>
     /// <summary>The patient's current (not yet discharged) admission, if any.</summary>
     Task<Admission?> FindActiveAsync(int patientId, int excludeAdmissionId = 0);
 
+    /// <summary>Active admission currently occupying the given ward + room, if any.</summary>
+    Task<AdmissionListItem?> FindActiveInRoomAsync(
+        string ward, string roomNumber, int excludeAdmissionId = 0);
+
     Task<bool> PatientExistsAsync(int patientId);
 }

@@ -19,6 +19,15 @@ public interface IAppointmentRepository : IRepository<Appointment>
     Task<AppointmentConflict?> FindConflictAsync(
         int doctorId, DateTime dateTime, int windowMinutes, int excludeAppointmentId = 0);
 
+    /// <summary>
+    /// Scheduled appointment of the same patient inside the conflict window (for UI warnings).
+    /// </summary>
+    Task<AppointmentConflict?> FindPatientOverlapAsync(
+        int patientId, DateTime dateTime, int windowMinutes, int excludeAppointmentId = 0);
+
+    /// <summary>All appointments for one doctor on a given calendar day, ordered by time.</summary>
+    Task<IReadOnlyList<DoctorSlotDto>> GetDoctorDayScheduleAsync(int doctorId, DateTime date);
+
     Task<bool> PatientExistsAsync(int patientId);
 
     Task<bool> DoctorExistsAsync(int doctorId);

@@ -1,5 +1,7 @@
+using System.Data;
 using HospitalManagementSystem.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace HospitalManagementSystem.Repositories;
 
@@ -32,4 +34,28 @@ public abstract class BaseRepository<TEntity> : IRepository<TEntity> where TEnti
 
     public virtual async Task SaveChangesAsync()
         => await Context.SaveChangesAsync();
+
+    public virtual async Task<IRepositoryTransaction> BeginTransactionAsync(
+        IsolationLevel isolationLevel = IsolationLevel.ReadCommitted)
+    {
+        if (!Context.Database.IsRelational())
+        {
+            return new NoOpTransaction();
+        }
+
+        var tx = await Context.Database.BeginTransactionAsync(isolationLevel);
+        return new EfTransaction(tx);
+    }
+
+    private sealed class EfTransaction(IDbContextTransaction tx) : IRepositoryTransaction
+    {
+        public Task CommitAsync() => tx.CommitAsync();
+        public ValueTask DisposeAsync() => tx.DisposeAsync();
+    }
+
+    private sealed class NoOpTransaction : IRepositoryTransaction
+    {
+        public Task CommitAsync() => Task.CompletedTask;
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
 }

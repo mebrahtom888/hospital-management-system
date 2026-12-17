@@ -61,6 +61,55 @@ public class AppointmentRepository : BaseRepository<Appointment>, IAppointmentRe
                 clash.Status);
     }
 
+    public async Task<AppointmentConflict?> FindPatientOverlapAsync(
+        int patientId, DateTime dateTime, int windowMinutes, int excludeAppointmentId = 0)
+    {
+        var earliest = dateTime.AddMinutes(-windowMinutes);
+        var latest = dateTime.AddMinutes(windowMinutes);
+
+        var clash = await Set.AsNoTracking()
+            .Where(a => a.PatientId == patientId
+                        && a.Status == Appointment.StatusScheduled
+                        && a.AppointmentDateTime > earliest
+                        && a.AppointmentDateTime < latest
+                        && a.AppointmentId != excludeAppointmentId)
+            .OrderBy(a => a.AppointmentDateTime)
+            .Select(a => new
+            {
+                a.AppointmentId,
+                a.AppointmentDateTime,
+                a.Status,
+                DoctorName = a.Doctor.FullName
+            })
+            .FirstOrDefaultAsync();
+
+        return clash is null
+            ? null
+            : new AppointmentConflict(
+                clash.AppointmentId,
+                clash.AppointmentDateTime,
+                clash.DoctorName,
+                clash.Status);
+    }
+
+    public async Task<IReadOnlyList<DoctorSlotDto>> GetDoctorDayScheduleAsync(int doctorId, DateTime date)
+    {
+        var start = date.Date;
+        var end = start.AddDays(1);
+
+        return await Set.AsNoTracking()
+            .Where(a => a.DoctorId == doctorId
+                        && a.AppointmentDateTime >= start
+                        && a.AppointmentDateTime < end)
+            .OrderBy(a => a.AppointmentDateTime)
+            .Select(a => new DoctorSlotDto(
+                a.AppointmentId,
+                a.AppointmentDateTime,
+                a.Patient.FullName,
+                a.Status))
+            .ToListAsync();
+    }
+
     public Task<bool> PatientExistsAsync(int patientId)
         => Context.Patients.AnyAsync(p => p.PatientId == patientId);
 

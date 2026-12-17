@@ -34,6 +34,21 @@ public class AdmissionRepository : BaseRepository<Admission>, IAdmissionReposito
                                                && a.DischargeDate == null
                                                && a.AdmissionId != excludeAdmissionId);
 
+    public async Task<AdmissionListItem?> FindActiveInRoomAsync(
+        string ward, string roomNumber, int excludeAdmissionId = 0)
+    {
+        var normWard = ward.Trim().ToLower();
+        var normRoom = roomNumber.Trim().ToLower();
+
+        return await Set.AsNoTracking()
+            .Where(a => a.DischargeDate == null
+                        && a.AdmissionId != excludeAdmissionId
+                        && a.Ward.ToLower() == normWard
+                        && a.RoomNumber.ToLower() == normRoom)
+            .Select(Project)
+            .FirstOrDefaultAsync();
+    }
+
     public Task<bool> PatientExistsAsync(int patientId)
         => Context.Patients.AnyAsync(p => p.PatientId == patientId);
 

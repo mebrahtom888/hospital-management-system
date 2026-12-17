@@ -1,5 +1,10 @@
 namespace HospitalManagementSystem.Repositories;
 
+public interface IRepositoryTransaction : IAsyncDisposable
+{
+    Task CommitAsync();
+}
+
 /// <summary>
 /// Generic CRUD contract implemented by <see cref="BaseRepository{TEntity}"/>.
 /// Keeps the data-access shape identical for every entity.
@@ -17,4 +22,7 @@ public interface IRepository<TEntity> where TEntity : class
     void Remove(TEntity entity);
 
     Task SaveChangesAsync();
+
+    /// <summary>Starts a transaction when using a relational database provider.</summary>
+    Task<IRepositoryTransaction> BeginTransactionAsync(System.Data.IsolationLevel isolationLevel = System.Data.IsolationLevel.ReadCommitted);
 }

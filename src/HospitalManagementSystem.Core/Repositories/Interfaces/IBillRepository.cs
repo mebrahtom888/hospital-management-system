@@ -15,4 +15,7 @@ public interface IBillRepository : IRepository<Bill>
 
     /// <summary>Number of payments on a bill - protects deletes.</summary>
     Task<int> CountPaymentsAsync(int billId);
+
+    /// <summary>Builds a complete receipt snapshot for one bill, or null when missing.</summary>
+    Task<BillReceiptDto?> GetReceiptAsync(int billId);
 }

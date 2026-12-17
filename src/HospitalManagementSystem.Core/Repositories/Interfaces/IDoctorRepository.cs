@@ -12,4 +12,7 @@ public interface IDoctorRepository : IRepository<Doctor>
 
     /// <summary>Number of appointments - used to protect deletions.</summary>
     Task<int> GetAppointmentsCountAsync(int doctorId);
+
+    /// <summary>True when another doctor already uses this e-mail (case-insensitive).</summary>
+    Task<bool> EmailExistsAsync(string email, int excludeDoctorId = 0);
 }

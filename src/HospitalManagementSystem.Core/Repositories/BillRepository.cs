@@ -33,6 +33,55 @@ public class BillRepository : BaseRepository<Bill>, IBillRepository
     public async Task<int> CountPaymentsAsync(int billId)
         => await Context.Payments.CountAsync(p => p.BillId == billId);
 
+    public async Task<BillReceiptDto?> GetReceiptAsync(int billId)
+    {
+        var bill = await Set.AsNoTracking()
+            .Where(b => b.BillId == billId)
+            .Select(b => new
+            {
+                b.BillId,
+                PatientName = b.Patient.FullName,
+                PatientPhone = b.Patient.PhoneNumber,
+                b.ServiceDescription,
+                b.BillDate,
+                b.TotalAmount,
+                b.Status
+            })
+            .FirstOrDefaultAsync();
+
+        if (bill is null)
+        {
+            return null;
+        }
+
+        var payments = await Context.Payments.AsNoTracking()
+            .Where(p => p.BillId == billId)
+            .OrderByDescending(p => p.PaymentDate)
+            .ThenByDescending(p => p.PaymentId)
+            .Select(p => new PaymentListItem(
+                p.PaymentId,
+                p.BillId,
+                p.PaymentDate,
+                p.AmountPaid,
+                p.PaymentMethod,
+                p.ReferenceNumber))
+            .ToListAsync();
+
+        var paid = payments.Sum(p => p.AmountPaid);
+
+        return new BillReceiptDto(
+            bill.BillId,
+            bill.PatientName,
+            bill.PatientPhone,
+            bill.ServiceDescription,
+            bill.BillDate,
+            bill.TotalAmount,
+            paid,
+            bill.TotalAmount - paid,
+            bill.Status,
+            payments);
+    }
+
     /// <summary>
     /// Ordering must happen BEFORE the projection: EF Core cannot translate
     /// OrderBy over a constructor call. Payment sums become correlated
