@@ -1,5 +1,6 @@
 using HospitalManagementSystem.Services;
 using HospitalManagementSystem.Utilities;
+using System.IO;
 using System.Runtime.InteropServices;
 
 namespace HospitalManagementSystem.Forms;
@@ -106,19 +107,34 @@ public class LoginForm : Form
         titleBar.Controls.Add(btnMax);
         titleBar.Controls.Add(btnClose);
 
-        // ---- Body ----
+        // ---- Body with background image ----
         var body = new Panel
         {
             Dock = DockStyle.Fill,
-            BackColor = AppTheme.Background
+            BackColor = AppTheme.PrimaryDark
         };
+
+        var imagePath = Path.Combine(AppContext.BaseDirectory, "Resources", "login_bg.jpg");
+        if (File.Exists(imagePath))
+        {
+            body.BackgroundImage = Image.FromFile(imagePath);
+            body.BackgroundImageLayout = ImageLayout.Stretch;
+        }
+
+        // Dark translucent overlay so the text stays readable over the photo
+        var overlay = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = Color.FromArgb(165, 16, 42, 84)
+        };
+        body.Controls.Add(overlay);
 
         // ---- Left branding panel ----
         _brandPanel = new Panel
         {
             Dock = DockStyle.Left,
             Width = 480,
-            BackColor = AppTheme.PrimaryDark
+            BackColor = Color.Transparent
         };
 
         var lblLogo = new Label
@@ -127,6 +143,7 @@ public class LoginForm : Form
             Font = new Font("Segoe UI", 50F, FontStyle.Bold),
             ForeColor = Color.White,
             AutoSize = true,
+            BackColor = Color.Transparent,
             Location = new Point(44, 76)
         };
 
@@ -135,6 +152,7 @@ public class LoginForm : Form
             Text = "HOSPITAL MANAGEMENT SYSTEM",
             Font = new Font("Segoe UI", 13F, FontStyle.Bold),
             ForeColor = Color.White,
+            BackColor = Color.Transparent,
             AutoSize = false,
             Size = new Size(390, 56),
             Location = new Point(46, 230)
@@ -145,6 +163,7 @@ public class LoginForm : Form
             Text = "One place for patients, doctors, appointments,\r\nadmissions, billing and reports.",
             Font = new Font("Segoe UI", 10F),
             ForeColor = AppTheme.TextLight,
+            BackColor = Color.Transparent,
             AutoSize = false,
             Size = new Size(390, 54),
             Location = new Point(46, 296)
@@ -155,6 +174,7 @@ public class LoginForm : Form
             Text = "•  Register and manage patients\n•  Schedule and track appointments\n•  Record admissions, rooms and discharges\n•  Manage billing, payments and balances\n•  Generate reports and summaries",
             Font = new Font("Segoe UI", 9.5F),
             ForeColor = Color.FromArgb(215, 225, 240),
+            BackColor = Color.Transparent,
             AutoSize = false,
             Size = new Size(390, 150),
             Location = new Point(46, 370)
@@ -169,7 +189,7 @@ public class LoginForm : Form
         var rightArea = new Panel
         {
             Dock = DockStyle.Fill,
-            BackColor = AppTheme.Background
+            BackColor = Color.Transparent
         };
 
         _card = new Panel
@@ -184,7 +204,6 @@ public class LoginForm : Form
             e.Graphics.DrawRectangle(pen, 0, 0, _card.Width - 1, _card.Height - 1);
         };
 
-        // ---- Extra space between main heading and subtitle ----
         var lblWelcome = new Label
         {
             Text = "Welcome Back",
@@ -194,7 +213,6 @@ public class LoginForm : Form
             Location = new Point(24, 20)
         };
 
-        // Moved down from y=60 to y=70 for clear separation
         var lblSignIn = new Label
         {
             Text = "Sign in to access your hospital workspace.",
@@ -322,7 +340,8 @@ public class LoginForm : Form
         {
             Text = "© 2026 HOSPITAL MANAGEMENT SYSTEM. All rights reserved.",
             Font = new Font("Segoe UI", 8.5F),
-            ForeColor = AppTheme.TextMuted,
+            ForeColor = AppTheme.TextLight,
+            BackColor = Color.Transparent,
             AutoSize = true,
             Location = new Point(24, 0)
         };
@@ -342,8 +361,11 @@ public class LoginForm : Form
         body.Resize += (_, _) => LayoutResponsive();
         rightArea.Resize += (_, _) => LayoutResponsive();
 
-        body.Controls.Add(rightArea);
+        // Add overlay first, then panels on top
         body.Controls.Add(_brandPanel);
+        body.Controls.Add(rightArea);
+        _brandPanel.BringToFront();
+        rightArea.BringToFront();
 
         Controls.Add(body);
         Controls.Add(titleBar);
