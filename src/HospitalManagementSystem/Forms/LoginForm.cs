@@ -30,9 +30,9 @@ public class LoginForm : Form
 
     private void BuildUi()
     {
-        Text = "Hospital Management System - Login";
-        Size = new Size(1000, 680);
-        MinimumSize = new Size(820, 600);
+        Text = "HOSPITAL MANAGEMENT SYSTEM - Login";
+        Size = new Size(1000, 700);
+        MinimumSize = new Size(820, 620);
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = AppTheme.Background;
         Font = new Font("Segoe UI", 10F);
@@ -70,7 +70,7 @@ public class LoginForm : Form
 
         var lblTitle = new Label
         {
-            Text = "Hospital Management System",
+            Text = "HOSPITAL MANAGEMENT SYSTEM",
             Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
             ForeColor = Color.White,
             AutoSize = true,
@@ -113,7 +113,7 @@ public class LoginForm : Form
             BackColor = AppTheme.Background
         };
 
-        // ---- Left branding panel (spacious, extra gap under HMS) ----
+        // ---- Left branding panel ----
         _brandPanel = new Panel
         {
             Dock = DockStyle.Left,
@@ -130,25 +130,14 @@ public class LoginForm : Form
             Location = new Point(44, 76)
         };
 
-        // Big vertical gap between HMS and the text below it
         var lblHospital = new Label
         {
-            Text = AppConfig.HospitalName,
-            Font = new Font("Segoe UI", 15F, FontStyle.Bold),
+            Text = "HOSPITAL MANAGEMENT SYSTEM",
+            Font = new Font("Segoe UI", 13F, FontStyle.Bold),
             ForeColor = Color.White,
             AutoSize = false,
-            Size = new Size(390, 60),
+            Size = new Size(390, 56),
             Location = new Point(46, 230)
-        };
-
-        var lblSystemName = new Label
-        {
-            Text = "Hospital Management System",
-            Font = new Font("Segoe UI", 13F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(180, 220, 255),
-            AutoSize = false,
-            Size = new Size(390, 36),
-            Location = new Point(46, 302)
         };
 
         var lblTagline = new Label
@@ -158,7 +147,7 @@ public class LoginForm : Form
             ForeColor = AppTheme.TextLight,
             AutoSize = false,
             Size = new Size(390, 54),
-            Location = new Point(46, 352)
+            Location = new Point(46, 296)
         };
 
         var lblFeatures = new Label
@@ -168,12 +157,11 @@ public class LoginForm : Form
             ForeColor = Color.FromArgb(215, 225, 240),
             AutoSize = false,
             Size = new Size(390, 150),
-            Location = new Point(46, 430)
+            Location = new Point(46, 370)
         };
 
         _brandPanel.Controls.Add(lblLogo);
         _brandPanel.Controls.Add(lblHospital);
-        _brandPanel.Controls.Add(lblSystemName);
         _brandPanel.Controls.Add(lblTagline);
         _brandPanel.Controls.Add(lblFeatures);
 
@@ -186,7 +174,7 @@ public class LoginForm : Form
 
         _card = new Panel
         {
-            Size = new Size(410, 400),
+            Size = new Size(420, 460),
             BackColor = AppTheme.Surface,
             Padding = new Padding(20)
         };
@@ -196,72 +184,76 @@ public class LoginForm : Form
             e.Graphics.DrawRectangle(pen, 0, 0, _card.Width - 1, _card.Height - 1);
         };
 
+        // ---- Extra space between main heading and subtitle ----
         var lblWelcome = new Label
         {
-            Text = "Welcome back",
-            Font = new Font("Segoe UI", 16F, FontStyle.Bold),
+            Text = "Welcome Back",
+            Font = new Font("Segoe UI", 18F, FontStyle.Bold),
             ForeColor = AppTheme.TextDark,
             AutoSize = true,
-            Location = new Point(24, 22)
+            Location = new Point(24, 20)
         };
 
+        // Moved down from y=60 to y=70 for clear separation
         var lblSignIn = new Label
         {
-            Text = "Sign in to your account",
+            Text = "Sign in to access your hospital workspace.",
             Font = new Font("Segoe UI", 9.5F),
             ForeColor = AppTheme.TextMuted,
             AutoSize = true,
-            Location = new Point(26, 56)
+            Location = new Point(26, 70)
         };
 
         var lblUsername = new Label
         {
-            Text = "Username",
+            Text = "Username or Email",
             Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
             AutoSize = true,
-            Location = new Point(24, 94),
+            Location = new Point(24, 112),
             ForeColor = AppTheme.TextDark
         };
 
-        _txtUsername.Location = new Point(24, 120);
-        _txtUsername.Size = new Size(360, 30);
+        _txtUsername.Location = new Point(24, 138);
+        _txtUsername.Size = new Size(370, 30);
         _txtUsername.MaxLength = 50;
         _txtUsername.Font = new Font("Segoe UI", 10.5F);
         _txtUsername.BorderStyle = BorderStyle.FixedSingle;
+        _txtUsername.PlaceholderText = "Enter your username or email";
 
         var lblPassword = new Label
         {
-            Text = "Password",
+            Text = "Enter your password",
             Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
             AutoSize = true,
-            Location = new Point(24, 166),
+            Location = new Point(24, 184),
             ForeColor = AppTheme.TextDark
         };
 
-        _txtPassword.Location = new Point(24, 192);
-        _txtPassword.Size = new Size(360, 30);
+        _txtPassword.Location = new Point(24, 210);
+        _txtPassword.Size = new Size(370, 30);
         _txtPassword.UseSystemPasswordChar = true;
         _txtPassword.MaxLength = 100;
         _txtPassword.Font = new Font("Segoe UI", 10.5F);
         _txtPassword.BorderStyle = BorderStyle.FixedSingle;
+        _txtPassword.PlaceholderText = "Enter your password";
 
         _chkShowPassword.Text = "Show password";
         _chkShowPassword.AutoSize = true;
-        _chkShowPassword.Location = new Point(26, 232);
+        _chkShowPassword.Location = new Point(26, 250);
         _chkShowPassword.ForeColor = AppTheme.TextMuted;
         _chkShowPassword.Font = new Font("Segoe UI", 9F);
         _chkShowPassword.CheckedChanged += (_, _) =>
             _txtPassword.UseSystemPasswordChar = !_chkShowPassword.Checked;
 
         _lblError.AutoSize = false;
-        _lblError.Location = new Point(24, 262);
-        _lblError.Size = new Size(360, 40);
+        _lblError.Location = new Point(24, 278);
+        _lblError.Size = new Size(370, 34);
         _lblError.ForeColor = AppTheme.Danger;
         _lblError.Font = new Font("Segoe UI", 9F);
 
-        _btnLogin.Text = "Login";
-        _btnLogin.Location = new Point(24, 310);
-        _btnLogin.Size = new Size(174, 44);
+        _btnLogin.Text = "Sign In";
+        _btnLogin.Location = new Point(24, 318);
+        _btnLogin.Size = new Size(180, 44);
         _btnLogin.FlatStyle = FlatStyle.Flat;
         _btnLogin.FlatAppearance.BorderSize = 0;
         _btnLogin.BackColor = AppTheme.Primary;
@@ -271,8 +263,8 @@ public class LoginForm : Form
         _btnLogin.Click += BtnLogin_Click;
 
         _btnCancel.Text = "Cancel";
-        _btnCancel.Location = new Point(210, 310);
-        _btnCancel.Size = new Size(174, 44);
+        _btnCancel.Location = new Point(214, 318);
+        _btnCancel.Size = new Size(180, 44);
         _btnCancel.FlatStyle = FlatStyle.Flat;
         _btnCancel.FlatAppearance.BorderColor = AppTheme.Border;
         _btnCancel.BackColor = AppTheme.Surface;
@@ -284,13 +276,31 @@ public class LoginForm : Form
             Close();
         };
 
-        var lblHint = new Label
+        var lnkForgot = new LinkLabel
         {
-            Text = "Default account: admin / Admin@123",
+            Text = "Forgot Password?",
             AutoSize = true,
-            Location = new Point(24, 366),
+            Location = new Point(26, 376),
+            LinkColor = AppTheme.Primary,
+            ActiveLinkColor = AppTheme.Accent,
+            Font = new Font("Segoe UI", 9F),
+            Cursor = Cursors.Hand
+        };
+        lnkForgot.LinkClicked += (_, _) =>
+            MessageBox.Show(
+                this,
+                "Please contact an administrator to reset your password.",
+                "Forgot Password",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information);
+
+        var lblSecurity = new Label
+        {
+            Text = "Authorized Personnel Only",
+            Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
             ForeColor = AppTheme.TextMuted,
-            Font = new Font("Segoe UI", 8.5F)
+            AutoSize = true,
+            Location = new Point(24, 412)
         };
 
         _card.Controls.Add(lblWelcome);
@@ -303,9 +313,20 @@ public class LoginForm : Form
         _card.Controls.Add(_lblError);
         _card.Controls.Add(_btnLogin);
         _card.Controls.Add(_btnCancel);
-        _card.Controls.Add(lblHint);
+        _card.Controls.Add(lnkForgot);
+        _card.Controls.Add(lblSecurity);
 
         rightArea.Controls.Add(_card);
+
+        var lblFooter = new Label
+        {
+            Text = "© 2026 HOSPITAL MANAGEMENT SYSTEM. All rights reserved.",
+            Font = new Font("Segoe UI", 8.5F),
+            ForeColor = AppTheme.TextMuted,
+            AutoSize = true,
+            Location = new Point(24, 0)
+        };
+        rightArea.Controls.Add(lblFooter);
 
         void LayoutResponsive()
         {
@@ -315,6 +336,7 @@ public class LoginForm : Form
             int x = (rightArea.ClientSize.Width - _card.Width) / 2;
             int y = (rightArea.ClientSize.Height - _card.Height) / 2;
             _card.Location = new Point(Math.Max(16, x), Math.Max(16, y));
+            lblFooter.Location = new Point(24, Math.Max(0, rightArea.ClientSize.Height - 26));
         }
 
         body.Resize += (_, _) => LayoutResponsive();
