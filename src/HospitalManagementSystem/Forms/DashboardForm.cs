@@ -1,6 +1,7 @@
 using HospitalManagementSystem.Services;
 using HospitalManagementSystem.Utilities;
 using Microsoft.Extensions.DependencyInjection;
+using System.Runtime.InteropServices;
 
 namespace HospitalManagementSystem.Forms;
 
@@ -32,131 +33,120 @@ public class DashboardForm : Form
     private void BuildUi()
     {
         Text = "Hospital Management System - Dashboard";
-        Size = new Size(1180, 760);
-        // 740 keeps the fixed menu (10 items) clear of the bottom-anchored
-        // account buttons even at the smallest allowed size.
-        MinimumSize = new Size(1060, 740);
+        Size = new Size(1240, 800);
+        MinimumSize = new Size(1120, 740);
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = AppTheme.Background;
         Font = new Font("Segoe UI", 9.5F);
 
-        // ----- Content area (added first so the sidebar docks on top of it) ----
-        var content = new Panel
+        // ---- Border: borderless + rounded + custom title bar ----
+        FormBorderStyle = FormBorderStyle.None;
+        DoubleBuffered = true;
+        Padding = new Padding(1);
+
+        void ApplyRoundedRegion()
+        {
+            const int radius = 14;
+            using var path = new System.Drawing.Drawing2D.GraphicsPath();
+            var r = new Rectangle(0, 0, Width - 1, Height - 1);
+            int d = radius * 2;
+            path.AddArc(r.X, r.Y, d, d, 180, 90);
+            path.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+            path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+            path.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+            path.CloseFigure();
+            Region = new Region(path);
+        }
+        ApplyRoundedRegion();
+        Resize += (_, _) => ApplyRoundedRegion();
+
+        // ---- Shell container (below title bar) so sidebar & content align together ----
+        var shell = new Panel
         {
             Dock = DockStyle.Fill,
-            Padding = new Padding(24, 20, 24, 20)
+            BackColor = AppTheme.Background
         };
 
-        var lblTitle = new Label
+        // ---- Custom title bar ----
+        var titleBar = new Panel
         {
-            Text = "Dashboard Overview",
-            Font = new Font("Segoe UI", 18F, FontStyle.Bold),
-            ForeColor = AppTheme.TextDark,
+            Dock = DockStyle.Top,
+            Height = 44,
+            BackColor = AppTheme.Primary
+        };
+        titleBar.MouseDown += titleBar_MouseDown;
+        titleBar.MouseDoubleClick += (_, _) =>
+            WindowState = WindowState == FormWindowState.Maximized
+                ? FormWindowState.Normal
+                : FormWindowState.Maximized;
+
+        var lblWindowTitle = new Label
+        {
+            Text = "Hospital Management System",
+            Font = new Font("Segoe UI", 10F, FontStyle.Bold),
+            ForeColor = Color.White,
             AutoSize = true,
-            Location = new Point(24, 18)
+            Location = new Point(18, 11)
+        };
+        lblWindowTitle.MouseDown += titleBar_MouseDown;
+
+        var btnMin = CreateWindowButton("—");
+        btnMin.Location = new Point(0, 0);
+        btnMin.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        btnMin.Click += (_, _) => WindowState = FormWindowState.Minimized;
+
+        var btnMax = CreateWindowButton("□");
+        btnMax.Location = new Point(0, 0);
+        btnMax.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        btnMax.Click += (_, _) =>
+            WindowState = WindowState == FormWindowState.Maximized
+                ? FormWindowState.Normal
+                : FormWindowState.Maximized;
+
+        var btnClose = CreateWindowButton("✕");
+        btnClose.Location = new Point(0, 0);
+        btnClose.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        btnClose.BackColor = Color.Transparent;
+        btnClose.Click += (_, _) => Close();
+
+        titleBar.SizeChanged += (_, _) =>
+        {
+            btnClose.Location = new Point(titleBar.Width - 46, 0);
+            btnMax.Location = new Point(titleBar.Width - 92, 0);
+            btnMin.Location = new Point(titleBar.Width - 138, 0);
         };
 
-        var lblDate = new Label
-        {
-            Text = DateTime.Now.ToString("dddd, dd MMMM yyyy"),
-            Font = new Font("Segoe UI", 9.5F),
-            ForeColor = AppTheme.TextMuted,
-            AutoSize = true,
-            Location = new Point(26, 52)
-        };
+        titleBar.Controls.Add(lblWindowTitle);
+        titleBar.Controls.Add(btnMin);
+        titleBar.Controls.Add(btnMax);
+        titleBar.Controls.Add(btnClose);
 
-        // ----- Summary cards ---------------------------------------------------
-        var cards = new FlowLayoutPanel
-        {
-            Location = new Point(24, 88),
-            Height = 120,
-            FlowDirection = FlowDirection.LeftToRight,
-            WrapContents = false
-        };
-
-        var cardPanels = new[]
-        {
-            CreateCard("Total Patients", _lblPatientsValue),
-            CreateCard("Total Doctors", _lblDoctorsValue),
-            CreateCard("Total Appointments", _lblAppointmentsValue),
-            CreateCard("Current Admissions", _lblAdmissionsValue)
-        };
-
-        foreach (var card in cardPanels)
-        {
-            cards.Controls.Add(card);
-        }
-
-        // Cards share the available width so nothing is clipped when resizing.
-        content.SizeChanged += (_, _) =>
-        {
-            const int gap = 16;
-            var available = content.ClientSize.Width - 48 - (cardPanels.Length - 1) * gap;
-            var width = Math.Max(160, available / cardPanels.Length);
-
-            foreach (var card in cardPanels)
-            {
-                card.Width = width;
-            }
-
-            cards.Size = new Size(cardPanels.Length * (width + gap), 120);
-        };
-
-        // ----- Recent activity grids ------------------------------------------
-        var gridPanel = new TableLayoutPanel
-        {
-            Location = new Point(24, 224),
-            Size = new Size(900, 430),
-            ColumnCount = 2,
-            RowCount = 1,
-            Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right
-        };
-        gridPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
-        gridPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
-        gridPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-
-        gridPanel.Controls.Add(CreateGridSection("Recent Appointments", _gridAppointments), 0, 0);
-        gridPanel.Controls.Add(CreateGridSection("Recent Payments", _gridPayments), 1, 0);
-
-        ConfigureGrid(_gridAppointments);
-        ConfigureGrid(_gridPayments);
-
-        _lblStatus.Location = new Point(26, 664);
-        _lblStatus.AutoSize = true;
-        _lblStatus.ForeColor = AppTheme.TextMuted;
-        _lblStatus.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
-        _lblStatus.Text = "Loading dashboard data...";
-
-        content.Controls.Add(lblTitle);
-        content.Controls.Add(lblDate);
-        content.Controls.Add(cards);
-        content.Controls.Add(gridPanel);
-        content.Controls.Add(_lblStatus);
-
-        // ----- Sidebar ---------------------------------------------------------
+        // ---- Sidebar (branding + menu) ----
         var sidebar = new Panel
         {
             Dock = DockStyle.Left,
-            Width = 230,
+            Width = 240,
             BackColor = AppTheme.Sidebar
         };
 
         var lblLogo = new Label
         {
             Text = "HMS",
-            Font = new Font("Segoe UI", 24F, FontStyle.Bold),
+            Font = new Font("Segoe UI", 22F, FontStyle.Bold),
             ForeColor = Color.White,
             AutoSize = true,
-            Location = new Point(22, 22)
+            Location = new Point(20, 18)
         };
 
+        // Full hospital name wrapped cleanly below HMS (no clipping)
         var lblHospital = new Label
         {
             Text = AppConfig.HospitalName,
-            Font = new Font("Segoe UI", 9F),
+            Font = new Font("Segoe UI", 8.5F),
             ForeColor = AppTheme.TextLight,
-            Size = new Size(190, 44),
-            Location = new Point(24, 62)
+            AutoSize = false,
+            Size = new Size(200, 38),
+            Location = new Point(22, 58)
         };
 
         var lblMenuCaption = new Label
@@ -165,54 +155,58 @@ public class DashboardForm : Form
             Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
             ForeColor = Color.FromArgb(140, 160, 190),
             AutoSize = true,
-            Location = new Point(24, 124)
+            Location = new Point(22, 108)
         };
 
-        var btnDashboard = CreateNavButton("Dashboard", selected: true);
-        btnDashboard.Location = new Point(14, 150);
+        int navWidth = 212;
+        int navHeight = 40;
+        int navX = 14;
+        int navY = 132;
+        int navStep = 46;
 
-        var btnPatients = CreateNavButton("Patients");
-        btnPatients.Location = new Point(14, 202);
+        var btnDashboard = CreateNavButton("Dashboard", navWidth, navHeight, selected: true);
+        btnDashboard.Location = new Point(navX, navY);
+
+        var btnPatients = CreateNavButton("Patients", navWidth, navHeight);
+        btnPatients.Location = new Point(navX, navY + navStep * 1);
         btnPatients.Click += (_, _) => OpenPatients();
 
-        var btnDoctors = CreateNavButton("Doctors");
-        btnDoctors.Location = new Point(14, 254);
+        var btnDoctors = CreateNavButton("Doctors", navWidth, navHeight);
+        btnDoctors.Location = new Point(navX, navY + navStep * 2);
         btnDoctors.Click += (_, _) => OpenDoctors();
 
-        var btnDepartments = CreateNavButton("Departments");
-        btnDepartments.Location = new Point(14, 306);
+        var btnDepartments = CreateNavButton("Departments", navWidth, navHeight);
+        btnDepartments.Location = new Point(navX, navY + navStep * 3);
         btnDepartments.Click += (_, _) => OpenDepartments();
 
-        var btnAppointments = CreateNavButton("Appointments");
-        btnAppointments.Location = new Point(14, 358);
+        var btnAppointments = CreateNavButton("Appointments", navWidth, navHeight);
+        btnAppointments.Location = new Point(navX, navY + navStep * 4);
         btnAppointments.Click += (_, _) => OpenAppointments();
 
-        var btnAdmissions = CreateNavButton("Admissions");
-        btnAdmissions.Location = new Point(14, 410);
+        var btnAdmissions = CreateNavButton("Admissions", navWidth, navHeight);
+        btnAdmissions.Location = new Point(navX, navY + navStep * 5);
         btnAdmissions.Click += (_, _) => OpenAdmissions();
 
-        var btnBilling = CreateNavButton("Billing");
-        btnBilling.Location = new Point(14, 462);
+        var btnBilling = CreateNavButton("Billing", navWidth, navHeight);
+        btnBilling.Location = new Point(navX, navY + navStep * 6);
         btnBilling.Click += (_, _) => OpenBilling();
 
-        var btnReports = CreateNavButton("Reports");
-        btnReports.Location = new Point(14, 514);
+        var btnReports = CreateNavButton("Reports", navWidth, navHeight);
+        btnReports.Location = new Point(navX, navY + navStep * 7);
         btnReports.Click += (_, _) => OpenReports();
 
-        // Account administration is an Admin-only screen; the button is simply
-        // hidden for Staff (the service enforces the rule regardless).
-        var btnUsers = CreateNavButton("Users");
-        btnUsers.Location = new Point(14, 566);
+        var btnUsers = CreateNavButton("Users", navWidth, navHeight);
+        btnUsers.Location = new Point(navX, navY + navStep * 8);
         btnUsers.Visible = Permissions.IsAdmin;
         btnUsers.Click += (_, _) => OpenUsers();
 
-        var btnChangePassword = CreateNavButton("Change Password");
-        btnChangePassword.Location = new Point(14, 0); // positioned after handle creation
+        var btnChangePassword = CreateNavButton("Change Password", navWidth, navHeight);
+        btnChangePassword.Location = new Point(navX, 0);
         btnChangePassword.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
         btnChangePassword.Click += (_, _) => OpenChangePassword();
 
-        var btnLogout = CreateNavButton("Logout");
-        btnLogout.Location = new Point(14, 0); // positioned after handle creation
+        var btnLogout = CreateNavButton("Logout", navWidth, navHeight);
+        btnLogout.Location = new Point(navX, 0);
         btnLogout.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
         btnLogout.Click += BtnLogout_Click;
 
@@ -221,8 +215,8 @@ public class DashboardForm : Form
             Text = $"Signed in as\r\n{SessionManager.DisplayName}",
             Font = new Font("Segoe UI", 8.5F),
             ForeColor = AppTheme.TextLight,
-            Size = new Size(200, 40),
-            Location = new Point(24, 0), // positioned after handle creation
+            Size = new Size(200, 42),
+            Location = new Point(22, 0),
             Anchor = AnchorStyles.Bottom | AnchorStyles.Left
         };
 
@@ -242,18 +236,130 @@ public class DashboardForm : Form
         sidebar.Controls.Add(btnLogout);
         sidebar.Controls.Add(lblUser);
 
-        // Position bottom-anchored sidebar items once the final size is known.
-        // Layout from the bottom: Logout, Change Password, signed-in label.
         sidebar.SizeChanged += (_, _) =>
         {
-            btnLogout.Location = new Point(14, sidebar.Height - 56);
-            btnChangePassword.Location = new Point(14, sidebar.Height - 108);
-            lblUser.Location = new Point(24, sidebar.Height - 156);
+            btnLogout.Location = new Point(navX, sidebar.Height - 50);
+            btnChangePassword.Location = new Point(navX, sidebar.Height - 98);
+            lblUser.Location = new Point(22, sidebar.Height - 150);
         };
 
-        Controls.Add(content);
-        Controls.Add(sidebar);   // added last -> docks first
-        sidebar.BringToFront();
+        // ---- Content area (uses docked layout so nothing clips under title bar) ----
+        var content = new Panel
+        {
+            Dock = DockStyle.Fill,
+            Padding = new Padding(24, 18, 24, 16),
+            BackColor = AppTheme.Background
+        };
+
+        var headerPanel = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 62,
+            BackColor = AppTheme.Background
+        };
+
+        var lblTitle = new Label
+        {
+            Text = "Dashboard Overview",
+            Font = new Font("Segoe UI", 18F, FontStyle.Bold),
+            ForeColor = AppTheme.TextDark,
+            AutoSize = true,
+            Location = new Point(0, 0)
+        };
+
+        var lblDate = new Label
+        {
+            Text = DateTime.Now.ToString("dddd, dd MMMM yyyy"),
+            Font = new Font("Segoe UI", 9.5F),
+            ForeColor = AppTheme.TextMuted,
+            AutoSize = true,
+            Location = new Point(2, 34)
+        };
+
+        headerPanel.Controls.Add(lblTitle);
+        headerPanel.Controls.Add(lblDate);
+
+        // Summary cards row
+        var cards = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            Height = 112,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            AutoScroll = false,
+            Padding = new Padding(0, 4, 0, 0),
+            BackColor = AppTheme.Background
+        };
+
+        var cardPanels = new[]
+        {
+            CreateCard("Total Patients", _lblPatientsValue),
+            CreateCard("Total Doctors", _lblDoctorsValue),
+            CreateCard("Total Appointments", _lblAppointmentsValue),
+            CreateCard("Current Admissions", _lblAdmissionsValue)
+        };
+
+        foreach (var card in cardPanels) cards.Controls.Add(card);
+
+        cards.SizeChanged += (_, _) =>
+        {
+            const int gap = 16;
+            var available = cards.ClientSize.Width - (cardPanels.Length - 1) * gap;
+            var width = Math.Max(170, available / cardPanels.Length);
+            foreach (var card in cardPanels)
+            {
+                card.Width = width;
+                card.Height = 100;
+            }
+        };
+
+        // Recent activity grids
+        var gridPanel = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = 1,
+            BackColor = AppTheme.Background,
+            Padding = new Padding(0, 14, 0, 0)
+        };
+        gridPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+        gridPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+        gridPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
+        gridPanel.Controls.Add(CreateGridSection("Recent Appointments", _gridAppointments, rightGap: 12), 0, 0);
+        gridPanel.Controls.Add(CreateGridSection("Recent Payments", _gridPayments, rightGap: 0), 1, 0);
+
+        ConfigureGrid(_gridAppointments);
+        ConfigureGrid(_gridPayments);
+
+        // Status bar (docked bottom, never overlaps grids)
+        var statusPanel = new Panel
+        {
+            Dock = DockStyle.Bottom,
+            Height = 28,
+            BackColor = AppTheme.Background
+        };
+
+        _lblStatus.Dock = DockStyle.Left;
+        _lblStatus.AutoSize = true;
+        _lblStatus.ForeColor = AppTheme.TextMuted;
+        _lblStatus.Text = "Loading dashboard data...";
+        _lblStatus.TextAlign = ContentAlignment.MiddleLeft;
+
+        statusPanel.Controls.Add(_lblStatus);
+
+        // Order matters for Dock: Fill last (added first in Controls collection)
+        content.Controls.Add(gridPanel);
+        content.Controls.Add(statusPanel);
+        content.Controls.Add(cards);
+        content.Controls.Add(headerPanel);
+
+        // Shell hosts sidebar + content
+        shell.Controls.Add(content);
+        shell.Controls.Add(sidebar);
+
+        Controls.Add(shell);
+        Controls.Add(titleBar);
     }
 
     protected override async void OnShown(EventArgs e)
@@ -399,13 +505,47 @@ public class DashboardForm : Form
 
     // ----- UI helpers ---------------------------------------------------------
 
+    private void titleBar_MouseDown(object? sender, MouseEventArgs e)
+    {
+        if (e.Button == MouseButtons.Left && WindowState != FormWindowState.Maximized)
+        {
+            ReleaseCapture();
+            SendMessage(Handle, 0xA1, 0x2, 0);
+        }
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool ReleaseCapture();
+
+    [DllImport("user32.dll")]
+    private static extern int SendMessage(IntPtr hWnd, int msg, int wParam, int lParam);
+
+    private static Button CreateWindowButton(string glyph)
+    {
+        var b = new Button
+        {
+            Text = glyph,
+            Size = new Size(46, 44),
+            FlatStyle = FlatStyle.Flat,
+            BackColor = Color.Transparent,
+            ForeColor = Color.White,
+            Font = new Font("Segoe UI", 11F),
+            TabStop = false,
+            Cursor = Cursors.Hand
+        };
+        b.FlatAppearance.BorderSize = 0;
+        b.FlatAppearance.MouseOverBackColor = Color.FromArgb(30, 255, 255, 255);
+        return b;
+    }
+
     private static Panel CreateCard(string title, Label valueLabel)
     {
         var card = new Panel
         {
-            Size = new Size(210, 110),
+            Size = new Size(220, 100),
             Margin = new Padding(0, 0, 16, 0),
-            BackColor = AppTheme.Surface
+            BackColor = AppTheme.Surface,
+            Padding = new Padding(1)
         };
 
         var lblTitle = new Label
@@ -414,23 +554,27 @@ public class DashboardForm : Form
             Font = new Font("Segoe UI", 9.5F),
             ForeColor = AppTheme.TextMuted,
             AutoSize = true,
-            Location = new Point(16, 16)
+            Location = new Point(16, 14)
         };
 
         valueLabel.Text = "-";
-        valueLabel.Font = new Font("Segoe UI", 26F, FontStyle.Bold);
+        valueLabel.Font = new Font("Segoe UI", 24F, FontStyle.Bold);
         valueLabel.ForeColor = AppTheme.Primary;
         valueLabel.AutoSize = true;
-        valueLabel.Location = new Point(14, 50);
+        valueLabel.Location = new Point(14, 44);
 
         card.Controls.Add(lblTitle);
         card.Controls.Add(valueLabel);
         return card;
     }
 
-    private static Panel CreateGridSection(string title, DataGridView grid)
+    private static Panel CreateGridSection(string title, DataGridView grid, int rightGap)
     {
-        var section = new Panel { Dock = DockStyle.Fill, Padding = new Padding(0, 0, 16, 0) };
+        var section = new Panel
+        {
+            Dock = DockStyle.Fill,
+            Padding = new Padding(0, 0, rightGap, 0)
+        };
 
         var lblTitle = new Label
         {
@@ -438,7 +582,8 @@ public class DashboardForm : Form
             Font = new Font("Segoe UI", 11F, FontStyle.Bold),
             ForeColor = AppTheme.TextDark,
             Dock = DockStyle.Top,
-            Height = 30
+            Height = 28,
+            TextAlign = ContentAlignment.MiddleLeft
         };
 
         grid.Dock = DockStyle.Fill;
@@ -448,12 +593,12 @@ public class DashboardForm : Form
         return section;
     }
 
-    private static Button CreateNavButton(string text, bool selected = false)
+    private static Button CreateNavButton(string text, int width, int height, bool selected = false)
     {
         return new Button
         {
             Text = text,
-            Size = new Size(202, 44),
+            Size = new Size(width, height),
             FlatStyle = FlatStyle.Flat,
             ForeColor = Color.White,
             BackColor = selected ? AppTheme.Accent : AppTheme.Sidebar,
