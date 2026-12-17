@@ -20,7 +20,14 @@ public class LoginForm : Form
     private readonly Button _btnLogin = new();
     private readonly Button _btnCancel = new();
 
+    // Branding controls kept as fields so LayoutResponsive can reposition them
+    private Label _lblLogo = null!;
+    private Label _lblHospital = null!;
+    private Label _lblTagline = null!;
+    private Label _lblFeatures = null!;
+
     private Panel _card = null!;
+    private Label _lblFooter = null!;
     private Image? _backgroundImage;
 
     public LoginForm(IAuthService authService)
@@ -38,7 +45,7 @@ public class LoginForm : Form
         BackColor = AppTheme.PrimaryDark;
         Font = new Font("Segoe UI", 10F);
 
-        // ---- Borderless rounded shell ----
+        // ---- Borderless rounded shell + double buffering ----
         FormBorderStyle = FormBorderStyle.None;
         DoubleBuffered = true;
         Padding = new Padding(1);
@@ -69,7 +76,7 @@ public class LoginForm : Form
             _backgroundImage = Image.FromFile(imagePath);
         }
 
-        // Paint image directly on the FORM so nothing covers it
+        // Paint image on the FORM so it stretches and shows everywhere
         Paint += (_, e) =>
         {
             var g = e.Graphics;
@@ -130,51 +137,47 @@ public class LoginForm : Form
         titleBar.Controls.Add(btnMax);
         titleBar.Controls.Add(btnClose);
 
-        // ---- Left branding: placed directly on the form (image visible around it) ----
-        var lblLogo = new Label
+        // ---- Branding labels (repositioned responsively) ----
+        _lblLogo = new Label
         {
             Text = "HMS",
             Font = new Font("Segoe UI", 50F, FontStyle.Bold),
             ForeColor = Color.FromArgb(120, 235, 255),
             BackColor = Color.Transparent,
-            AutoSize = true,
-            Location = new Point(44, 110)
+            AutoSize = true
         };
 
-        var lblHospital = new Label
+        _lblHospital = new Label
         {
             Text = "HOSPITAL MANAGEMENT SYSTEM",
             Font = new Font("Segoe UI", 13F, FontStyle.Bold),
             ForeColor = Color.White,
             BackColor = Color.Transparent,
             AutoSize = false,
-            Size = new Size(390, 56),
-            Location = new Point(46, 260)
+            Size = new Size(390, 56)
         };
 
-        var lblTagline = new Label
+        _lblTagline = new Label
         {
             Text = "One place for patients, doctors, appointments,\r\nadmissions, billing and reports.",
             Font = new Font("Segoe UI", 10F),
             ForeColor = Color.FromArgb(230, 240, 255),
             BackColor = Color.Transparent,
             AutoSize = false,
-            Size = new Size(390, 54),
-            Location = new Point(46, 326)
+            Size = new Size(390, 54)
         };
 
-        var lblFeatures = new Label
+        _lblFeatures = new Label
         {
             Text = "•  Register and manage patients\n•  Schedule and track appointments\n•  Record admissions, rooms and discharges\n•  Manage billing, payments and balances\n•  Generate reports and summaries",
             Font = new Font("Segoe UI", 9.5F),
             ForeColor = Color.FromArgb(215, 230, 250),
             BackColor = Color.Transparent,
             AutoSize = false,
-            Size = new Size(390, 150),
-            Location = new Point(46, 400)
+            Size = new Size(390, 150)
         };
 
-        // ---- Login card (light, solid, on top of image) ----
+        // ---- Login card (light, solid) ----
         _card = new Panel
         {
             Size = new Size(420, 460),
@@ -332,36 +335,54 @@ public class LoginForm : Form
         _card.Controls.Add(lnkForgot);
         _card.Controls.Add(lblSecurity);
 
-        var lblFooter = new Label
+        _lblFooter = new Label
         {
             Text = "© 2026 HOSPITAL MANAGEMENT SYSTEM. All rights reserved.",
             Font = new Font("Segoe UI", 8.5F),
             ForeColor = Color.FromArgb(230, 240, 255),
             BackColor = Color.Transparent,
-            AutoSize = true,
-            Location = new Point(24, 0)
+            AutoSize = true
         };
 
+        // ---- Responsive layout: branding left, card right, both centered ----
         void LayoutResponsive()
         {
-            int x = (ClientSize.Width - _card.Width) / 2 + 120; // push card right of branding
-            int y = (ClientSize.Height - _card.Height) / 2 + 20;
-            x = Math.Min(x, ClientSize.Width - _card.Width - 24);
-            y = Math.Max(24, y);
-            _card.Location = new Point(x, y);
-            lblFooter.Location = new Point(ClientSize.Width - lblFooter.Width - 24,
-                                           ClientSize.Height - lblFooter.Height - 12);
+            const int sidePadding = 40;
+            int usableWidth = ClientSize.Width - sidePadding * 2;
+
+            // Branding column ~ 42% of width, capped
+            int brandWidth = Math.Clamp((int)(usableWidth * 0.42), 340, 520);
+
+            // Vertical center of the branding block (total height ~ 480)
+            int brandBlockHeight = 480;
+            int brandTop = Math.Max(70, (ClientSize.Height - brandBlockHeight) / 2);
+
+            _lblLogo.Location = new Point(sidePadding, brandTop);
+            _lblHospital.Location = new Point(sidePadding + 2, brandTop + 150);
+            _lblTagline.Location = new Point(sidePadding + 2, brandTop + 216);
+            _lblFeatures.Location = new Point(sidePadding + 2, brandTop + 290);
+
+            // Card area: right side, centered vertically
+            int cardAreaLeft = sidePadding + brandWidth + 20;
+            int cardAreaWidth = ClientSize.Width - cardAreaLeft - sidePadding;
+            int cardX = cardAreaLeft + Math.Max(0, (cardAreaWidth - _card.Width) / 2);
+            int cardY = Math.Max(70, (ClientSize.Height - _card.Height) / 2);
+
+            _card.Location = new Point(cardX, cardY);
+
+            _lblFooter.Location = new Point(
+                ClientSize.Width - _lblFooter.Width - 24,
+                ClientSize.Height - _lblFooter.Height - 14);
         }
 
         Resize += (_, _) => LayoutResponsive();
 
-        // Add labels directly to the FORM so the image is visible around them
-        Controls.Add(lblLogo);
-        Controls.Add(lblHospital);
-        Controls.Add(lblTagline);
-        Controls.Add(lblFeatures);
+        Controls.Add(_lblLogo);
+        Controls.Add(_lblHospital);
+        Controls.Add(_lblTagline);
+        Controls.Add(_lblFeatures);
         Controls.Add(_card);
-        Controls.Add(lblFooter);
+        Controls.Add(_lblFooter);
         Controls.Add(titleBar);
 
         Shown += (_, _) => LayoutResponsive();
