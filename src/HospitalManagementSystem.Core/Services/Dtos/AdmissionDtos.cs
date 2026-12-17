@@ -16,4 +16,15 @@ public record AdmissionListItem(
     bool IsActive)
 {
     public string Status => IsActive ? "Active" : "Discharged";
+
+    /// <summary>Inclusive length of stay in days (minimum 1 day while admitted).</summary>
+    public int DaysAdmitted
+    {
+        get
+        {
+            var end = (DischargeDate ?? DateTime.Now).Date;
+            var days = (end - AdmissionDate.Date).Days + 1;
+            return Math.Max(1, days);
+        }
+    }
 }

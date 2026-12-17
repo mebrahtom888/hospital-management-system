@@ -23,3 +23,10 @@ public record AppointmentConflict(
     DateTime AppointmentDateTime,
     string PatientName,
     string Status);
+
+/// <summary>Scheduled or historical slot on a doctor's day schedule.</summary>
+public record DoctorSlotDto(
+    int AppointmentId,
+    DateTime AppointmentDateTime,
+    string PatientName,
+    string Status);

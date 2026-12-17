@@ -24,3 +24,16 @@ public record PaymentListItem(
     decimal AmountPaid,
     string PaymentMethod,
     string? ReferenceNumber);
+
+/// <summary>Complete receipt snapshot for printing/exporting a bill and its payments.</summary>
+public record BillReceiptDto(
+    int BillId,
+    string PatientName,
+    string PatientPhone,
+    string ServiceDescription,
+    DateTime BillDate,
+    decimal TotalAmount,
+    decimal PaidAmount,
+    decimal OutstandingBalance,
+    string Status,
+    IReadOnlyList<PaymentListItem> Payments);

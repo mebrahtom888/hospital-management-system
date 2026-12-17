@@ -7,6 +7,18 @@ public record DashboardStats(
     int TotalAppointments,
     int CurrentAdmissions);
 
+/// <summary>Operational & financial KPIs for the enhanced dashboard.</summary>
+public record ExtendedDashboardStats(
+    int TotalPatients,
+    int TotalDoctors,
+    int TotalAppointments,
+    int TodayAppointments,
+    int TodayScheduledAppointments,
+    int CurrentAdmissions,
+    int OpenBillsCount,
+    decimal TotalOutstandingBalance,
+    decimal CollectedToday);
+
 /// <summary>One row of the "Recent appointments" grid.</summary>
 public record RecentAppointmentDto(
     DateTime AppointmentDateTime,

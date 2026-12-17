@@ -22,6 +22,26 @@ public record DepartmentSummaryRow(
 /// <summary>One row of the "Billing & Revenue" report (per payment method).</summary>
 public record RevenueRow(string PaymentMethod, int Payments, decimal TotalPaid);
 
+/// <summary>One row of the "Admissions &amp; Occupancy" report (grouped by ward).</summary>
+public record AdmissionSummaryRow(
+    string Ward,
+    int AdmissionsInPeriod,
+    int CurrentlyActive,
+    int DischargedInPeriod,
+    double AverageStayDays);
+
+/// <summary>One row of the "Outstanding Balances" report (open Unpaid/Partial bills).</summary>
+public record OutstandingBillRow(
+    int BillId,
+    DateTime BillDate,
+    string PatientName,
+    string ServiceDescription,
+    decimal TotalAmount,
+    decimal PaidAmount,
+    decimal OutstandingBalance,
+    string Status,
+    int DaysOpen);
+
 /// <summary>KPI cards shown above every report.</summary>
 public record ReportSummary(
     int TotalPatients,
