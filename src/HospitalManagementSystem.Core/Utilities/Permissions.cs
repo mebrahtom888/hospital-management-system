@@ -25,6 +25,9 @@ public static class Permissions
     /// <summary>Creating, disabling and resetting user accounts.</summary>
     public static bool CanManageUsers => IsAdmin;
 
+    /// <summary>Voiding/reversing recorded payments.</summary>
+    public static bool CanVoidPayments => IsAdmin;
+
     public static string AdminOnly(string action)
         => $"Only administrators can {action}.";
 }

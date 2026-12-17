@@ -25,6 +25,10 @@ public static class AppConfig
             ? minutes
             : 30;
 
+    /// <summary>Optional demo login hint; disabled by default for security.</summary>
+    public static bool ShowDemoHint =>
+        bool.TryParse(Configuration.Value["HospitalSettings:ShowDemoHint"], out var show) && show;
+
     private static IConfigurationRoot LoadConfiguration()
     {
         var directory = FindAppSettingsDirectory();

@@ -43,4 +43,11 @@ public static class AppLogger
     /// <summary>Full exception detail goes to the file; users only see safe messages.</summary>
     public static void LogError(string context, Exception ex)
         => Log("ERROR", $"{context}: {ex}");
+
+    /// <summary>Records an operational audit trail entry attributed to the signed-in user.</summary>
+    public static void Audit(string action, string details)
+    {
+        var actor = SessionManager.CurrentUser?.Username ?? "system";
+        Log("AUDIT", $"actor='{actor}' action='{action}' {details}");
+    }
 }

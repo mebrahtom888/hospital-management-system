@@ -22,8 +22,7 @@ public static class DbErrorHelper
     {
         AppLogger.LogError("DatabaseConnection", ex);
         return "Cannot reach the database server.\n\n" +
-               "Check that SQL Server is running:\n" +
-               "    sudo docker compose up -d\n\n" +
+               "Verify that SQL Server is running and the connection string in appsettings.json is correct.\n\n" +
                $"Detail: {Truncate(ex.Message, 200)}";
     }
 
