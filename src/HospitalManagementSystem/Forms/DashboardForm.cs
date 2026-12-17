@@ -22,6 +22,7 @@ public class DashboardForm : Form
     private readonly Label _lblStatus = new();
     private readonly DataGridView _gridAppointments = new();
     private readonly DataGridView _gridPayments = new();
+    private Button _btnRefresh = null!;
 
     public DashboardForm(IDashboardService dashboardService, IServiceProvider services)
     {
@@ -39,7 +40,7 @@ public class DashboardForm : Form
         BackColor = AppTheme.Background;
         Font = new Font("Segoe UI", 9.5F);
 
-        // ---- Border: borderless + rounded + custom title bar ----
+        // ---- Border: borderless + rounded + custom title bar (works on all laptops) ----
         FormBorderStyle = FormBorderStyle.None;
         DoubleBuffered = true;
         Padding = new Padding(1);
@@ -60,7 +61,7 @@ public class DashboardForm : Form
         ApplyRoundedRegion();
         Resize += (_, _) => ApplyRoundedRegion();
 
-        // ---- Shell container (below title bar) so sidebar & content align together ----
+        // ---- Shell container below title bar ----
         var shell = new Panel
         {
             Dock = DockStyle.Fill,
@@ -121,7 +122,7 @@ public class DashboardForm : Form
         titleBar.Controls.Add(btnMax);
         titleBar.Controls.Add(btnClose);
 
-        // ---- Sidebar (branding + menu) ----
+        // ---- Sidebar ----
         var sidebar = new Panel
         {
             Dock = DockStyle.Left,
@@ -138,7 +139,6 @@ public class DashboardForm : Form
             Location = new Point(20, 18)
         };
 
-        // Full hospital name wrapped cleanly below HMS (no clipping)
         var lblHospital = new Label
         {
             Text = AppConfig.HospitalName,
@@ -166,6 +166,7 @@ public class DashboardForm : Form
 
         var btnDashboard = CreateNavButton("Dashboard", navWidth, navHeight, selected: true);
         btnDashboard.Location = new Point(navX, navY);
+        btnDashboard.Click += async (_, _) => await LoadDashboardAsync();
 
         var btnPatients = CreateNavButton("Patients", navWidth, navHeight);
         btnPatients.Location = new Point(navX, navY + navStep * 1);
@@ -243,7 +244,7 @@ public class DashboardForm : Form
             lblUser.Location = new Point(22, sidebar.Height - 150);
         };
 
-        // ---- Content area (uses docked layout so nothing clips under title bar) ----
+        // ---- Content area ----
         var content = new Panel
         {
             Dock = DockStyle.Fill,
@@ -276,8 +277,30 @@ public class DashboardForm : Form
             Location = new Point(2, 34)
         };
 
+        // Manual refresh button aligned to the right of the header
+        _btnRefresh = new Button
+        {
+            Text = "↻  Refresh",
+            Size = new Size(110, 34),
+            FlatStyle = FlatStyle.Flat,
+            BackColor = AppTheme.Primary,
+            ForeColor = Color.White,
+            Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
+            Cursor = Cursors.Hand,
+            Anchor = AnchorStyles.Top | AnchorStyles.Right,
+            Location = new Point(headerPanel.Width - 110, 8)
+        };
+        _btnRefresh.FlatAppearance.BorderSize = 0;
+        _btnRefresh.Click += async (_, _) => await LoadDashboardAsync();
+
+        headerPanel.SizeChanged += (_, _) =>
+        {
+            _btnRefresh.Location = new Point(Math.Max(0, headerPanel.Width - _btnRefresh.Width), 8);
+        };
+
         headerPanel.Controls.Add(lblTitle);
         headerPanel.Controls.Add(lblDate);
+        headerPanel.Controls.Add(_btnRefresh);
 
         // Summary cards row
         var cards = new FlowLayoutPanel
@@ -332,7 +355,7 @@ public class DashboardForm : Form
         ConfigureGrid(_gridAppointments);
         ConfigureGrid(_gridPayments);
 
-        // Status bar (docked bottom, never overlaps grids)
+        // Status bar
         var statusPanel = new Panel
         {
             Dock = DockStyle.Bottom,
@@ -348,13 +371,11 @@ public class DashboardForm : Form
 
         statusPanel.Controls.Add(_lblStatus);
 
-        // Order matters for Dock: Fill last (added first in Controls collection)
         content.Controls.Add(gridPanel);
         content.Controls.Add(statusPanel);
         content.Controls.Add(cards);
         content.Controls.Add(headerPanel);
 
-        // Shell hosts sidebar + content
         shell.Controls.Add(content);
         shell.Controls.Add(sidebar);
 
@@ -372,6 +393,12 @@ public class DashboardForm : Form
     {
         try
         {
+            if (_btnRefresh is not null)
+            {
+                _btnRefresh.Enabled = false;
+                _btnRefresh.Text = "Refreshing...";
+            }
+
             var stats = await _dashboardService.GetStatsAsync();
 
             _lblPatientsValue.Text = stats.TotalPatients.ToString("N0");
@@ -406,82 +433,95 @@ public class DashboardForm : Form
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error);
         }
+        finally
+        {
+            if (_btnRefresh is not null)
+            {
+                _btnRefresh.Enabled = true;
+                _btnRefresh.Text = "↻  Refresh";
+            }
+        }
     }
 
-    /// <summary>
-    /// Opens a module form with its own dependency scope, so each form gets a
-    /// fresh DbContext that is disposed as soon as the form closes.
-    /// </summary>
-    private void OpenPatients()
+    private async void OpenPatients()
     {
         using var scope = _services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IPatientService>();
         using var form = new PatientForm(service);
         form.ShowDialog(this);
+        await LoadDashboardAsync();
     }
 
-    private void OpenDoctors()
+    private async void OpenDoctors()
     {
         using var scope = _services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IDoctorService>();
         using var form = new DoctorForm(service);
         form.ShowDialog(this);
+        await LoadDashboardAsync();
     }
 
-    private void OpenDepartments()
+    private async void OpenDepartments()
     {
         using var scope = _services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IDepartmentService>();
         using var form = new DepartmentForm(service);
         form.ShowDialog(this);
+        await LoadDashboardAsync();
     }
 
-    private void OpenAppointments()
+    private async void OpenAppointments()
     {
         using var scope = _services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IAppointmentService>();
         using var form = new AppointmentForm(service);
         form.ShowDialog(this);
+        await LoadDashboardAsync();
     }
 
-    private void OpenAdmissions()
+    private async void OpenAdmissions()
     {
         using var scope = _services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IAdmissionService>();
         using var form = new AdmissionForm(service);
         form.ShowDialog(this);
+        await LoadDashboardAsync();
     }
 
-    private void OpenBilling()
+    private async void OpenBilling()
     {
         using var scope = _services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IBillService>();
         using var form = new BillingForm(service);
         form.ShowDialog(this);
+        await LoadDashboardAsync();
     }
 
-    private void OpenReports()
+    private async void OpenReports()
     {
         using var scope = _services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IReportService>();
         using var form = new ReportsForm(service);
         form.ShowDialog(this);
+        await LoadDashboardAsync();
     }
 
-    private void OpenUsers()
+    private async void OpenUsers()
     {
         using var scope = _services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IUserService>();
         using var form = new UserForm(service);
         form.ShowDialog(this);
+        await LoadDashboardAsync();
     }
 
-    private void OpenChangePassword()
+    private async void OpenChangePassword()
     {
         using var scope = _services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IUserService>();
         using var form = new ChangePasswordForm(service);
         form.ShowDialog(this);
+        await LoadDashboardAsync();
     }
 
     private void BtnLogout_Click(object? sender, EventArgs e)
