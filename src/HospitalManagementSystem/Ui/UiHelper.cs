@@ -370,6 +370,94 @@ public static class UiHelper
     }
 
     /// <summary>
+    /// Invokes <paramref name="onRowClick"/> when the user left-clicks a data cell
+    /// (ignoring headers, right-clicks, and the trailing three-dot action column).
+    /// </summary>
+    public static void AttachRowClick<T>(DataGridView grid, Func<T, Task> onRowClick)
+        where T : class
+    {
+        grid.CellMouseEnter += (_, e) =>
+        {
+            if (e.RowIndex >= 0 && e.ColumnIndex >= 0)
+            {
+                grid.Cursor = Cursors.Hand;
+            }
+        };
+
+        grid.CellMouseLeave += (_, e) =>
+        {
+            if (e.RowIndex >= 0 && e.ColumnIndex >= 0 && grid.Columns[e.ColumnIndex].Name != ActionsColumnName)
+            {
+                grid.Cursor = Cursors.Default;
+            }
+        };
+
+        grid.CellMouseClick += async (_, e) =>
+        {
+            if (e.Button != MouseButtons.Left || e.RowIndex < 0 || e.ColumnIndex < 0) return;
+            if (grid.Columns[e.ColumnIndex].Name == ActionsColumnName) return;
+            if (grid.UseWaitCursor || grid.FindForm()?.UseWaitCursor == true) return;
+            if (grid.Rows[e.RowIndex].DataBoundItem is not T item) return;
+
+            try
+            {
+                await onRowClick(item);
+            }
+            catch (Exception ex)
+            {
+                ShowUnexpectedError(grid.FindForm(), "Open Details", ex);
+            }
+        };
+    }
+
+    public static Panel CreateStatCard(
+        string title,
+        Label valueLabel,
+        Label? subLabel,
+        Color accentColor,
+        out Panel accentBar,
+        int rightMargin = 10)
+    {
+        var card = new Panel
+        {
+            Dock = DockStyle.Fill,
+            Margin = new Padding(0, 0, rightMargin, 0),
+            BackColor = AppTheme.Surface
+        };
+
+        accentBar = new Panel { Dock = DockStyle.Top, Height = 3, BackColor = accentColor };
+        var lblTitle = new Label
+        {
+            Text = title,
+            Font = SmallFont,
+            ForeColor = AppTheme.TextMuted,
+            AutoSize = true,
+            Location = new Point(12, 10)
+        };
+
+        valueLabel.Text = "-";
+        valueLabel.Font = new Font("Segoe UI", 15F, FontStyle.Bold);
+        valueLabel.ForeColor = AppTheme.TextDark;
+        valueLabel.AutoSize = true;
+        valueLabel.Location = new Point(10, 30);
+
+        card.Controls.Add(lblTitle);
+        card.Controls.Add(valueLabel);
+
+        if (subLabel is not null)
+        {
+            subLabel.Font = SmallFont;
+            subLabel.ForeColor = AppTheme.TextMuted;
+            subLabel.AutoSize = true;
+            subLabel.Location = new Point(12, 60);
+            card.Controls.Add(subLabel);
+        }
+
+        card.Controls.Add(accentBar);
+        return card;
+    }
+
+    /// <summary>
     /// Appends a fixed rightmost three-vertical-dot action column to <paramref name="grid"/>
     /// that opens a per-row dropdown menu (also accessible via right-click on any row).
     /// </summary>

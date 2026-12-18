@@ -10,24 +10,44 @@ public class BillingView : BaseModuleView
 {
     private readonly IBillService _service;
 
+    private readonly Panel _listPage = new() { Dock = DockStyle.Fill };
+    private readonly Panel _detailPage = new() { Dock = DockStyle.Fill, Visible = false };
+
+    // ----- List page controls -------------------------------------------------
     private readonly TextBox _txtSearch = new();
     private readonly ComboBox _cboFilterStatus = new() { Size = new Size(185, 29) };
     private readonly Label _lblCount = new();
     private readonly DataGridView _gridBills = new();
-    private readonly DataGridView _gridPayments = new();
-
-    private readonly Button _btnAddPayment = UiHelper.CreatePrimaryButton("+ Add Payment", 132, 30);
-    private readonly Button _btnReceipt = UiHelper.CreateSecondaryButton("Receipt", 84, 30);
-    private readonly Label _lblBalance = new();
-
     private Button _btnAdd = null!;
     private Button _btnRefresh = null!;
     private Button _btnSearch = null!;
 
+    // ----- Detail page controls -----------------------------------------------
+    private readonly Label _lblDetailTitle = new();
+    private readonly Label _lblDetailStatusBadge = new();
+    private readonly Label _lblDetailMeta = new();
+    private Panel _billHeaderAccentBar = null!;
+
+    private readonly Label _lblKpiTotal = new();
+    private readonly Label _lblKpiTotalSub = new();
+    private readonly Label _lblKpiPaid = new();
+    private readonly Label _lblKpiPaidSub = new();
+    private readonly Label _lblKpiBalance = new();
+    private readonly Label _lblKpiBalanceSub = new();
+    private Panel _balanceAccentBar = null!;
+
+    private readonly Label _lblPaymentsHeader = new();
+    private readonly DataGridView _gridPayments = new();
+    private readonly Button _btnAddPayment = UiHelper.CreatePrimaryButton("+ Add Payment", 132, 30);
+    private readonly Button _btnBack = UiHelper.CreateSecondaryButton("← Back to Bills", 134, 32);
+    private readonly Button _btnDetailRefresh = UiHelper.CreateSecondaryButton("Refresh", 88, 32);
+    private readonly Button _btnDetailReceipt = UiHelper.CreateSecondaryButton("Export Receipt", 122, 32);
+    private readonly Button _btnDetailEdit = UiHelper.CreatePrimaryButton("Edit", 84, 32);
+    private readonly Button _btnDetailDelete = UiHelper.CreateDangerButton("Delete", 84, 32);
+
     private int? _selectedBillId;
+    private int? _detailBillId;
     private bool _isBinding;
-    private int? _pendingBillIdForPayments;
-    private bool _loadingPayments;
     private IReadOnlyList<SelectionOption> _patients = Array.Empty<SelectionOption>();
     private IReadOnlyList<BillListItem> _allBills = Array.Empty<BillListItem>();
     private IReadOnlyList<BillListItem> _visibleBills = Array.Empty<BillListItem>();
@@ -38,10 +58,13 @@ public class BillingView : BaseModuleView
     public BillingView(IBillService service)
     {
         _service = service;
-        BuildUi();
+        BuildListPage();
+        BuildDetailPage();
+        Controls.Add(_detailPage);
+        Controls.Add(_listPage);
     }
 
-    private void BuildUi()
+    private void BuildListPage()
     {
         _cboFilterStatus.Items.AddRange(["All Bills", "Open (Unpaid & Partial)", Bill.StatusUnpaid, Bill.StatusPartial, Bill.StatusPaid]);
         _cboFilterStatus.SelectedIndex = 0;
@@ -79,77 +102,150 @@ public class BillingView : BaseModuleView
             BackColor = AppTheme.Background
         };
 
-        var split = UiHelper.CreateSplitContainer(
-            splitterDistance: 320,
-            panel1MinSize: 160,
-            panel2MinSize: 190,
-            orientation: Orientation.Horizontal,
-            fixedPanel: FixedPanel.None);
-
         UiHelper.ConfigureGrid(_gridBills);
         UiHelper.AttachStatusFormatting(_gridBills, nameof(BillListItem.Status));
         UiHelper.AttachColumnSorting(_gridBills, () => _visibleBills, rows => BindBills(rows, _selectedBillId));
-        UiHelper.AttachRowDoubleClick(_gridBills, () => _ = OpenEditBillModalAsync());
+        UiHelper.AttachRowClick<BillListItem>(_gridBills, bill => OpenDetailPageAsync(bill.BillId, refreshBills: false));
         UiHelper.AttachRowActions<BillListItem>(_gridBills, BuildBillRowActions);
-        _gridBills.SelectionChanged += async (_, _) =>
-        {
-            if (!_isBinding) await OnBillSelectionChangedAsync();
-        };
 
-        split.Panel1.Controls.Add(_gridBills);
-        split.Panel2.Controls.Add(BuildPaymentsPanel());
-        content.Controls.Add(split);
+        content.Controls.Add(_gridBills);
 
-        Controls.Add(content);
-        Controls.Add(toolbar);
-        Controls.Add(searchStrip);
-
-        UpdatePaymentActionsState(null);
+        _listPage.Controls.Add(content);
+        _listPage.Controls.Add(toolbar);
+        _listPage.Controls.Add(searchStrip);
     }
 
-    private Panel BuildPaymentsPanel()
+    private void BuildDetailPage()
     {
-        var panel = new Panel { Dock = DockStyle.Fill, BackColor = AppTheme.Surface };
-
-        var headerStrip = new Panel { Dock = DockStyle.Top, Height = 36, BackColor = AppTheme.Surface, Padding = new Padding(12, 8, 12, 4) };
-        var lblPayTitle = new Label
+        _btnBack.Click += (_, _) => ShowListPage();
+        _btnDetailRefresh.Click += async (_, _) =>
         {
-            Text = "Payments",
-            Font = UiHelper.SectionFont,
-            ForeColor = AppTheme.TextDark,
-            Dock = DockStyle.Left,
-            AutoSize = true
+            if (_detailBillId is int billId) await OpenDetailPageAsync(billId);
+        };
+        _btnDetailReceipt.Click += async (_, _) =>
+        {
+            if (GetCurrentDetailBill() is { } bill) await ExportReceiptAsync(bill);
+        };
+        _btnDetailEdit.Click += async (_, _) =>
+        {
+            if (GetCurrentDetailBill() is { } bill) await OpenEditBillModalAsync(bill);
+        };
+        _btnDetailDelete.Click += async (_, _) =>
+        {
+            if (GetCurrentDetailBill() is { } bill) await DeleteBillAsync(bill);
         };
 
-        _lblBalance.Dock = DockStyle.Right;
-        _lblBalance.AutoSize = true;
-        _lblBalance.Font = UiHelper.SmallBoldFont;
-        _lblBalance.ForeColor = AppTheme.Primary;
-        _lblBalance.Text = "Select a bill";
+        var detailToolbar = UiHelper.CreateActionToolbar(
+            [_btnBack],
+            _btnDetailRefresh, _btnDetailReceipt, _btnDetailEdit, _btnDetailDelete);
 
-        headerStrip.Controls.Add(lblPayTitle);
-        headerStrip.Controls.Add(_lblBalance);
+        var body = new Panel
+        {
+            Dock = DockStyle.Fill,
+            Padding = new Padding(16, 12, 16, 14),
+            BackColor = AppTheme.Background
+        };
 
-        var actionStrip = new Panel
+        // ----- Bill Header Card -----------------------------------------------
+        var headerCard = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 96,
+            BackColor = AppTheme.Surface
+        };
+        _billHeaderAccentBar = new Panel { Dock = DockStyle.Top, Height = 3, BackColor = AppTheme.Primary };
+
+        var titleRow = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 48,
+            Padding = new Padding(16, 10, 16, 4)
+        };
+
+        var titleFlow = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Left,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            Padding = Padding.Empty,
+            Margin = Padding.Empty
+        };
+
+        _lblDetailTitle.Font = UiHelper.TitleFont;
+        _lblDetailTitle.ForeColor = AppTheme.TextDark;
+        _lblDetailTitle.AutoSize = true;
+        _lblDetailTitle.Margin = new Padding(0, 0, 12, 0);
+
+        _lblDetailStatusBadge.Font = UiHelper.SmallBoldFont;
+        _lblDetailStatusBadge.Padding = new Padding(10, 3, 10, 3);
+        _lblDetailStatusBadge.AutoSize = true;
+        _lblDetailStatusBadge.Margin = new Padding(0, 6, 0, 0);
+
+        titleFlow.Controls.Add(_lblDetailTitle);
+        titleFlow.Controls.Add(_lblDetailStatusBadge);
+        titleRow.Controls.Add(titleFlow);
+
+        _lblDetailMeta.Dock = DockStyle.Fill;
+        _lblDetailMeta.Font = UiHelper.BodyFont;
+        _lblDetailMeta.ForeColor = AppTheme.TextMuted;
+        _lblDetailMeta.Padding = new Padding(16, 2, 16, 10);
+        _lblDetailMeta.AutoEllipsis = true;
+
+        headerCard.Controls.Add(_lblDetailMeta);
+        headerCard.Controls.Add(titleRow);
+        headerCard.Controls.Add(_billHeaderAccentBar);
+
+        // ----- 3 Financial KPI Cards ------------------------------------------
+        var kpiStrip = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            Height = 108,
+            ColumnCount = 3,
+            RowCount = 1,
+            Padding = new Padding(0, 10, 0, 10)
+        };
+        for (var i = 0; i < 3; i++) kpiStrip.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F / 3F));
+        kpiStrip.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
+        kpiStrip.Controls.Add(UiHelper.CreateStatCard("Total Amount", _lblKpiTotal, _lblKpiTotalSub, AppTheme.Primary, out _), 0, 0);
+        kpiStrip.Controls.Add(UiHelper.CreateStatCard("Paid Amount", _lblKpiPaid, _lblKpiPaidSub, AppTheme.Success, out _), 1, 0);
+        kpiStrip.Controls.Add(UiHelper.CreateStatCard("Outstanding Balance", _lblKpiBalance, _lblKpiBalanceSub, AppTheme.Danger, out _balanceAccentBar, rightMargin: 0), 2, 0);
+
+        // ----- Payments Section Card ------------------------------------------
+        var paymentsCard = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = AppTheme.Surface,
+            Padding = new Padding(12, 8, 12, 12)
+        };
+
+        var paymentsHeaderStrip = new Panel
         {
             Dock = DockStyle.Top,
             Height = 42,
-            BackColor = AppTheme.SurfaceAlt,
-            Padding = new Padding(12, 6, 12, 6)
+            BackColor = AppTheme.Surface,
+            Padding = new Padding(4, 4, 0, 8)
         };
+
+        _lblPaymentsHeader.Text = "Payments";
+        _lblPaymentsHeader.Font = UiHelper.SectionFont;
+        _lblPaymentsHeader.ForeColor = AppTheme.TextDark;
+        _lblPaymentsHeader.Dock = DockStyle.Left;
+        _lblPaymentsHeader.AutoSize = true;
 
         _btnAddPayment.Dock = DockStyle.Right;
         _btnAddPayment.Margin = Padding.Empty;
-        _btnAddPayment.Click += async (_, _) => await OpenAddPaymentModalAsync();
+        _btnAddPayment.Click += async (_, _) =>
+        {
+            if (GetCurrentDetailBill() is { } bill) await OpenAddPaymentModalAsync(bill);
+        };
 
-        _btnReceipt.Dock = DockStyle.Left;
-        _btnReceipt.Margin = Padding.Empty;
-        _btnReceipt.Click += async (_, _) => await ExportReceiptAsync();
+        paymentsHeaderStrip.Controls.Add(_lblPaymentsHeader);
+        paymentsHeaderStrip.Controls.Add(_btnAddPayment);
 
-        actionStrip.Controls.Add(_btnReceipt);
-        actionStrip.Controls.Add(_btnAddPayment);
-
-        UiHelper.ConfigureGrid(_gridPayments, 28);
+        UiHelper.ConfigureGrid(_gridPayments, 30);
         UiHelper.AttachColumnSorting(_gridPayments, () => _payments, BindPayments);
         if (Permissions.CanVoidPayments)
         {
@@ -159,14 +255,24 @@ public class BillingView : BaseModuleView
             ]);
         }
 
-        panel.Controls.Add(_gridPayments);
-        panel.Controls.Add(actionStrip);
-        panel.Controls.Add(headerStrip);
-        return panel;
+        paymentsCard.Controls.Add(_gridPayments);
+        paymentsCard.Controls.Add(paymentsHeaderStrip);
+
+        body.Controls.Add(paymentsCard);
+        body.Controls.Add(kpiStrip);
+        body.Controls.Add(headerCard);
+
+        _detailPage.Controls.Add(body);
+        _detailPage.Controls.Add(detailToolbar);
     }
 
     public override async Task OnActivatedAsync(NavigationRequest? request = null)
     {
+        if (request is null)
+        {
+            ShowListPage();
+        }
+
         await LoadPatientsAsync();
         await RefreshGridAsync();
 
@@ -178,9 +284,99 @@ public class BillingView : BaseModuleView
 
     public override void HandleShortcut(Keys keyData)
     {
+        if (_detailBillId is int billId)
+        {
+            if (keyData == Keys.Escape) ShowListPage();
+            else if (keyData == Keys.F5) _ = OpenDetailPageAsync(billId);
+            return;
+        }
+
         if (keyData == (Keys.Control | Keys.F)) { _txtSearch.Focus(); _txtSearch.SelectAll(); }
         else if (keyData == Keys.F5) _ = RefreshGridAsync(_selectedBillId);
         else if (keyData == (Keys.Control | Keys.N)) _ = OpenAddBillModalAsync();
+    }
+
+    private BillListItem? GetCurrentDetailBill()
+        => _detailBillId is int id ? _allBills.FirstOrDefault(b => b.BillId == id) : null;
+
+    private void ShowListPage()
+    {
+        _detailBillId = null;
+        _detailPage.Visible = false;
+        _listPage.Visible = true;
+        _listPage.BringToFront();
+    }
+
+    private async Task OpenDetailPageAsync(int billId, bool refreshBills = true)
+    {
+        await RunBusyAsync(async () =>
+        {
+            try
+            {
+                if (refreshBills || _allBills.All(b => b.BillId != billId))
+                {
+                    _allBills = string.IsNullOrWhiteSpace(_txtSearch.Text)
+                        ? await _service.GetAllAsync()
+                        : await _service.SearchAsync(_txtSearch.Text);
+                    ApplyFilters(billId);
+                }
+
+                var bill = _allBills.FirstOrDefault(b => b.BillId == billId);
+                if (bill is null)
+                {
+                    MessageBox.Show(FindForm(), "This bill could not be found.", "Bill Details",
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    ShowListPage();
+                    return;
+                }
+
+                var payments = await _service.GetPaymentsAsync(billId);
+                _selectedBillId = billId;
+                _detailBillId = billId;
+                ApplyBillDetail(bill, payments);
+
+                _listPage.Visible = false;
+                _detailPage.Visible = true;
+                _detailPage.BringToFront();
+            }
+            catch (Exception ex)
+            {
+                ShowUnexpected(ex);
+            }
+        }, _btnBack, _btnDetailRefresh, _btnDetailReceipt, _btnDetailEdit, _btnDetailDelete, _btnAddPayment);
+    }
+
+    private void ApplyBillDetail(BillListItem bill, IReadOnlyList<PaymentListItem> payments)
+    {
+        _lblDetailTitle.Text = $"Bill #{bill.BillId} — {bill.PatientName}";
+        _lblDetailMeta.Text = $"Service: {bill.ServiceDescription}   ·   Bill Date: {bill.BillDate:yyyy-MM-dd}";
+
+        var (badgeBg, badgeFg) = bill.Status switch
+        {
+            Bill.StatusPaid => (AppTheme.SuccessLight, AppTheme.Success),
+            Bill.StatusPartial => (AppTheme.WarningLight, AppTheme.Warning),
+            _ => (AppTheme.DangerLight, AppTheme.Danger)
+        };
+        _lblDetailStatusBadge.Text = bill.Status.ToUpperInvariant();
+        _lblDetailStatusBadge.BackColor = badgeBg;
+        _lblDetailStatusBadge.ForeColor = badgeFg;
+        _billHeaderAccentBar.BackColor = badgeFg;
+
+        _lblKpiTotal.Text = bill.TotalAmount.ToString("N2");
+        _lblKpiTotalSub.Text = $"Billed on {bill.BillDate:yyyy-MM-dd}";
+
+        _lblKpiPaid.Text = bill.PaidAmount.ToString("N2");
+        _lblKpiPaidSub.Text = $"{payments.Count} payment(s) recorded";
+
+        var hasBalance = bill.OutstandingBalance > 0m;
+        _lblKpiBalance.Text = bill.OutstandingBalance.ToString("N2");
+        _lblKpiBalance.ForeColor = hasBalance ? AppTheme.Danger : AppTheme.Success;
+        _lblKpiBalanceSub.Text = hasBalance ? "Remaining due" : "Settled in full";
+        _balanceAccentBar.BackColor = hasBalance ? AppTheme.Danger : AppTheme.Success;
+
+        _lblPaymentsHeader.Text = $"Payments ({payments.Count})";
+        _btnAddPayment.Enabled = hasBalance;
+        BindPayments(payments);
     }
 
     private async Task LoadPatientsAsync()
@@ -208,7 +404,7 @@ public class BillingView : BaseModuleView
             {
                 ShowUnexpected(ex);
             }
-        }, _btnRefresh, _btnAdd, _btnSearch, _btnAddPayment);
+        }, _btnRefresh, _btnAdd, _btnSearch);
     }
 
     private async Task SearchAsync()
@@ -235,7 +431,8 @@ public class BillingView : BaseModuleView
 
     private IReadOnlyList<UiHelper.RowAction> BuildBillRowActions(BillListItem bill) =>
     [
-        new("Edit", () => OpenEditBillModalAsync(bill)),
+        new("View Details", () => OpenDetailPageAsync(bill.BillId, refreshBills: false)),
+        new("Edit", () => OpenEditBillModalAsync(bill), SeparatorBefore: true),
         new("Add Payment", () => OpenAddPaymentModalAsync(bill), Enabled: bill.OutstandingBalance > 0m, SeparatorBefore: true),
         new("Export Receipt", () => ExportReceiptAsync(bill)),
         new("Delete", () => DeleteBillAsync(bill), IsDanger: true, SeparatorBefore: true)
@@ -247,23 +444,23 @@ public class BillingView : BaseModuleView
         if (modal.ShowDialog(FindForm()) == DialogResult.OK)
         {
             await RefreshGridAsync(modal.SavedBillId);
+            if (modal.SavedBillId is int newId)
+            {
+                await OpenDetailPageAsync(newId, refreshBills: false);
+            }
         }
     }
 
-    private async Task OpenEditBillModalAsync(BillListItem? target = null)
+    private async Task OpenEditBillModalAsync(BillListItem bill)
     {
-        var bill = target ?? _gridBills.CurrentRow?.DataBoundItem as BillListItem;
-        if (bill is null)
-        {
-            MessageBox.Show(FindForm(), "Select a bill first.", "Edit",
-                MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
-        }
-
         using var modal = new BillModalForm(_service, _patients, existing: bill);
         if (modal.ShowDialog(FindForm()) == DialogResult.OK)
         {
             await RefreshGridAsync(bill.BillId);
+            if (_detailBillId == bill.BillId)
+            {
+                await OpenDetailPageAsync(bill.BillId, refreshBills: false);
+            }
         }
     }
 
@@ -287,25 +484,18 @@ public class BillingView : BaseModuleView
                 }
 
                 _selectedBillId = null;
+                ShowListPage();
                 await RefreshGridAsync();
             }
             catch (Exception ex)
             {
                 ShowUnexpected(ex);
             }
-        }, _btnAdd, _btnRefresh, _btnSearch);
+        }, _btnAdd, _btnRefresh, _btnSearch, _btnDetailDelete);
     }
 
-    private async Task OpenAddPaymentModalAsync(BillListItem? target = null)
+    private async Task OpenAddPaymentModalAsync(BillListItem bill)
     {
-        var bill = target ?? _gridBills.CurrentRow?.DataBoundItem as BillListItem;
-        if (bill is null)
-        {
-            MessageBox.Show(FindForm(), "Select a bill first.", "Add Payment",
-                MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
-        }
-
         if (bill.OutstandingBalance <= 0m)
         {
             MessageBox.Show(FindForm(), "This bill is already paid in full.", "Add Payment",
@@ -317,6 +507,10 @@ public class BillingView : BaseModuleView
         if (modal.ShowDialog(FindForm()) == DialogResult.OK)
         {
             await RefreshGridAsync(bill.BillId);
+            if (_detailBillId == bill.BillId)
+            {
+                await OpenDetailPageAsync(bill.BillId, refreshBills: false);
+            }
         }
     }
 
@@ -340,24 +534,20 @@ public class BillingView : BaseModuleView
                 }
 
                 await RefreshGridAsync(payment.BillId);
+                if (_detailBillId == payment.BillId)
+                {
+                    await OpenDetailPageAsync(payment.BillId, refreshBills: false);
+                }
             }
             catch (Exception ex)
             {
                 ShowUnexpected(ex);
             }
-        }, _btnAddPayment, _btnRefresh);
+        }, _btnAddPayment, _btnRefresh, _btnDetailRefresh);
     }
 
-    private async Task ExportReceiptAsync(BillListItem? target = null)
+    private async Task ExportReceiptAsync(BillListItem bill)
     {
-        var bill = target ?? _gridBills.CurrentRow?.DataBoundItem as BillListItem;
-        if (bill is null)
-        {
-            MessageBox.Show(FindForm(), "Select a bill first.", "Receipt",
-                MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
-        }
-
         try
         {
             var receipt = await _service.GetReceiptAsync(bill.BillId);
@@ -420,9 +610,14 @@ public class BillingView : BaseModuleView
                     {
                         r.Selected = true;
                         _gridBills.CurrentCell = r.Cells[nameof(BillListItem.PatientName)];
+                        _selectedBillId = selectBillId;
                         break;
                     }
                 }
+            }
+            else
+            {
+                _selectedBillId = null;
             }
         }
         finally
@@ -431,64 +626,6 @@ public class BillingView : BaseModuleView
         }
 
         _lblCount.Text = $"{rows.Count} bill(s)";
-
-        if (selectBillId is not null)
-        {
-            _ = OnBillSelectionChangedAsync();
-        }
-        else
-        {
-            _selectedBillId = null;
-            _gridPayments.DataSource = null;
-            _lblBalance.Text = "Select a bill";
-            UpdatePaymentActionsState(null);
-        }
-    }
-
-    private async Task OnBillSelectionChangedAsync()
-    {
-        if (_gridBills.CurrentRow?.DataBoundItem is not BillListItem bill)
-        {
-            _selectedBillId = null;
-            _gridPayments.DataSource = null;
-            _lblBalance.Text = "Select a bill";
-            UpdatePaymentActionsState(null);
-            return;
-        }
-
-        _selectedBillId = bill.BillId;
-        await QueueLoadPaymentsAsync(bill);
-    }
-
-    private async Task QueueLoadPaymentsAsync(BillListItem bill)
-    {
-        _pendingBillIdForPayments = bill.BillId;
-        if (_loadingPayments) return;
-
-        _loadingPayments = true;
-        try
-        {
-            while (_pendingBillIdForPayments is int nextBillId)
-            {
-                _pendingBillIdForPayments = null;
-                var payments = await _service.GetPaymentsAsync(nextBillId);
-                if (_pendingBillIdForPayments is not null) continue;
-
-                BindPayments(payments);
-                var currentBill = _visibleBills.FirstOrDefault(b => b.BillId == nextBillId) ?? bill;
-                _lblBalance.Text =
-                    $"Bill #{currentBill.BillId} · Total {currentBill.TotalAmount:N2} · Paid {currentBill.PaidAmount:N2} · Balance {currentBill.OutstandingBalance:N2} ({currentBill.Status})";
-                UpdatePaymentActionsState(currentBill);
-            }
-        }
-        catch (Exception ex)
-        {
-            ShowUnexpected(ex);
-        }
-        finally
-        {
-            _loadingPayments = false;
-        }
     }
 
     private void BindPayments(IReadOnlyList<PaymentListItem> payments)
@@ -501,12 +638,6 @@ public class BillingView : BaseModuleView
         UiHelper.SetColumn(_gridPayments, nameof(PaymentListItem.PaymentMethod), "Method", fillWeight: 95);
         UiHelper.SetColumn(_gridPayments, nameof(PaymentListItem.ReferenceNumber), "Reference", fillWeight: 120);
         UiHelper.HideColumns(_gridPayments, nameof(PaymentListItem.BillId));
-    }
-
-    private void UpdatePaymentActionsState(BillListItem? bill)
-    {
-        _btnAddPayment.Enabled = bill is not null && bill.OutstandingBalance > 0m;
-        _btnReceipt.Enabled = bill is not null;
     }
 
     private void ApplyBillHeaders()
