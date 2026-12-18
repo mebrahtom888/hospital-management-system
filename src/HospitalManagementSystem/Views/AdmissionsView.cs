@@ -15,8 +15,6 @@ public class AdmissionsView : BaseModuleView
     private readonly DataGridView _grid = new();
 
     private Button _btnAdd = null!;
-    private Button _btnEdit = null!;
-    private Button _btnDischarge = null!;
     private Button _btnRefresh = null!;
     private Button _btnSearch = null!;
 
@@ -59,16 +57,10 @@ public class AdmissionsView : BaseModuleView
         _btnAdd = UiHelper.CreatePrimaryButton("+ Admit Patient", 132, 32);
         _btnAdd.Click += async (_, _) => await OpenAddModalAsync();
 
-        _btnEdit = UiHelper.CreateSecondaryButton("Edit", 80, 32);
-        _btnEdit.Click += async (_, _) => await OpenEditModalAsync();
-
-        _btnDischarge = UiHelper.CreateAccentButton("Discharge", 104, 32);
-        _btnDischarge.Click += async (_, _) => await OpenDischargeModalAsync();
-
         _btnRefresh = UiHelper.CreateSecondaryButton("Refresh", 88, 32);
         _btnRefresh.Click += async (_, _) => await RefreshGridAsync();
 
-        var toolbar = UiHelper.CreateActionToolbar(_btnRefresh, _btnAdd, _btnEdit, _btnDischarge);
+        var toolbar = UiHelper.CreateActionToolbar(_btnRefresh, _btnAdd);
 
         var gridHost = new Panel
         {
@@ -81,15 +73,13 @@ public class AdmissionsView : BaseModuleView
         UiHelper.AttachStatusFormatting(_grid, nameof(AdmissionListItem.Status));
         UiHelper.AttachColumnSorting(_grid, () => _visibleRows, BindRows);
         UiHelper.AttachRowDoubleClick(_grid, () => _ = OpenEditModalAsync());
-        _grid.SelectionChanged += (_, _) => UpdateToolbarState();
+        UiHelper.AttachRowActions<AdmissionListItem>(_grid, BuildRowActions);
 
         gridHost.Controls.Add(_grid);
 
         Controls.Add(gridHost);
         Controls.Add(toolbar);
         Controls.Add(searchStrip);
-
-        UpdateToolbarState();
     }
 
     public override async Task OnActivatedAsync(NavigationRequest? request = null)
@@ -135,7 +125,7 @@ public class AdmissionsView : BaseModuleView
             {
                 ShowUnexpected(ex);
             }
-        }, _btnRefresh, _btnAdd, _btnEdit, _btnSearch, _btnDischarge);
+        }, _btnRefresh, _btnAdd, _btnSearch);
     }
 
     private async Task SearchAsync()
@@ -160,6 +150,12 @@ public class AdmissionsView : BaseModuleView
         }, _btnSearch, _btnRefresh);
     }
 
+    private IReadOnlyList<UiHelper.RowAction> BuildRowActions(AdmissionListItem admission) =>
+    [
+        new(admission.IsActive ? "Edit" : "View", () => OpenEditModalAsync(admission)),
+        new("Discharge", () => OpenDischargeModalAsync(admission), Enabled: admission.IsActive, SeparatorBefore: true)
+    ];
+
     private async Task OpenAddModalAsync(int? prefillPatientId = null)
     {
         using var modal = new AdmissionModalForm(_service, _patients, prefillPatientId: prefillPatientId);
@@ -169,9 +165,10 @@ public class AdmissionsView : BaseModuleView
         }
     }
 
-    private async Task OpenEditModalAsync()
+    private async Task OpenEditModalAsync(AdmissionListItem? target = null)
     {
-        if (_grid.CurrentRow?.DataBoundItem is not AdmissionListItem admission)
+        var admission = target ?? _grid.CurrentRow?.DataBoundItem as AdmissionListItem;
+        if (admission is null)
         {
             MessageBox.Show(FindForm(), "Select an admission first.", "Edit",
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -185,9 +182,9 @@ public class AdmissionsView : BaseModuleView
         }
     }
 
-    private async Task OpenDischargeModalAsync()
+    private async Task OpenDischargeModalAsync(AdmissionListItem admission)
     {
-        if (_grid.CurrentRow?.DataBoundItem is not AdmissionListItem admission || !admission.IsActive)
+        if (!admission.IsActive)
         {
             MessageBox.Show(FindForm(), "Select an active admission first.", "Discharge",
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -239,14 +236,6 @@ public class AdmissionsView : BaseModuleView
         }
 
         _lblCount.Text = $"{rows.Count} admission(s)";
-        UpdateToolbarState();
-    }
-
-    private void UpdateToolbarState()
-    {
-        var selected = _grid.CurrentRow?.DataBoundItem as AdmissionListItem;
-        _btnEdit.Text = selected is not null && !selected.IsActive ? "View" : "Edit";
-        _btnDischarge.Enabled = selected is not null && selected.IsActive;
     }
 
     private void ApplyHeaders()

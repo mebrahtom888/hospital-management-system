@@ -17,13 +17,10 @@ public class BillingView : BaseModuleView
     private readonly DataGridView _gridPayments = new();
 
     private readonly Button _btnAddPayment = UiHelper.CreatePrimaryButton("+ Add Payment", 132, 30);
-    private readonly Button _btnVoidPayment = UiHelper.CreateDangerButton("Void Payment", 112, 30);
     private readonly Button _btnReceipt = UiHelper.CreateSecondaryButton("Receipt", 84, 30);
     private readonly Label _lblBalance = new();
 
     private Button _btnAdd = null!;
-    private Button _btnEdit = null!;
-    private Button _btnDelete = null!;
     private Button _btnRefresh = null!;
     private Button _btnSearch = null!;
 
@@ -70,16 +67,10 @@ public class BillingView : BaseModuleView
         _btnAdd = UiHelper.CreatePrimaryButton("+ Create Bill", 122, 32);
         _btnAdd.Click += async (_, _) => await OpenAddBillModalAsync();
 
-        _btnEdit = UiHelper.CreateSecondaryButton("Edit", 80, 32);
-        _btnEdit.Click += async (_, _) => await OpenEditBillModalAsync();
-
-        _btnDelete = UiHelper.CreateDangerButton("Delete", 84, 32);
-        _btnDelete.Click += async (_, _) => await DeleteSelectedAsync();
-
         _btnRefresh = UiHelper.CreateSecondaryButton("Refresh", 88, 32);
         _btnRefresh.Click += async (_, _) => await RefreshGridAsync(_selectedBillId);
 
-        var toolbar = UiHelper.CreateActionToolbar(_btnRefresh, _btnAdd, _btnEdit, _btnDelete);
+        var toolbar = UiHelper.CreateActionToolbar(_btnRefresh, _btnAdd);
 
         var content = new Panel
         {
@@ -99,6 +90,7 @@ public class BillingView : BaseModuleView
         UiHelper.AttachStatusFormatting(_gridBills, nameof(BillListItem.Status));
         UiHelper.AttachColumnSorting(_gridBills, () => _visibleBills, rows => BindBills(rows, _selectedBillId));
         UiHelper.AttachRowDoubleClick(_gridBills, () => _ = OpenEditBillModalAsync());
+        UiHelper.AttachRowActions<BillListItem>(_gridBills, BuildBillRowActions);
         _gridBills.SelectionChanged += async (_, _) =>
         {
             if (!_isBinding) await OnBillSelectionChangedAsync();
@@ -138,27 +130,34 @@ public class BillingView : BaseModuleView
         headerStrip.Controls.Add(lblPayTitle);
         headerStrip.Controls.Add(_lblBalance);
 
-        var actionStrip = new FlowLayoutPanel
+        var actionStrip = new Panel
         {
             Dock = DockStyle.Top,
             Height = 42,
             BackColor = AppTheme.SurfaceAlt,
-            FlowDirection = FlowDirection.LeftToRight,
-            WrapContents = false,
             Padding = new Padding(12, 6, 12, 6)
         };
 
+        _btnAddPayment.Dock = DockStyle.Right;
+        _btnAddPayment.Margin = Padding.Empty;
         _btnAddPayment.Click += async (_, _) => await OpenAddPaymentModalAsync();
-        _btnVoidPayment.Visible = Permissions.CanVoidPayments;
-        _btnVoidPayment.Click += async (_, _) => await VoidSelectedPaymentAsync();
+
+        _btnReceipt.Dock = DockStyle.Left;
+        _btnReceipt.Margin = Padding.Empty;
         _btnReceipt.Click += async (_, _) => await ExportReceiptAsync();
 
-        actionStrip.Controls.Add(_btnAddPayment);
-        if (Permissions.CanVoidPayments) actionStrip.Controls.Add(_btnVoidPayment);
         actionStrip.Controls.Add(_btnReceipt);
+        actionStrip.Controls.Add(_btnAddPayment);
 
         UiHelper.ConfigureGrid(_gridPayments, 28);
         UiHelper.AttachColumnSorting(_gridPayments, () => _payments, BindPayments);
+        if (Permissions.CanVoidPayments)
+        {
+            UiHelper.AttachRowActions<PaymentListItem>(_gridPayments, payment =>
+            [
+                new("Void Payment", () => VoidPaymentAsync(payment), IsDanger: true)
+            ]);
+        }
 
         panel.Controls.Add(_gridPayments);
         panel.Controls.Add(actionStrip);
@@ -209,7 +208,7 @@ public class BillingView : BaseModuleView
             {
                 ShowUnexpected(ex);
             }
-        }, _btnRefresh, _btnAdd, _btnEdit, _btnDelete, _btnSearch, _btnAddPayment);
+        }, _btnRefresh, _btnAdd, _btnSearch, _btnAddPayment);
     }
 
     private async Task SearchAsync()
@@ -234,6 +233,14 @@ public class BillingView : BaseModuleView
         }, _btnSearch, _btnRefresh);
     }
 
+    private IReadOnlyList<UiHelper.RowAction> BuildBillRowActions(BillListItem bill) =>
+    [
+        new("Edit", () => OpenEditBillModalAsync(bill)),
+        new("Add Payment", () => OpenAddPaymentModalAsync(bill), Enabled: bill.OutstandingBalance > 0m, SeparatorBefore: true),
+        new("Export Receipt", () => ExportReceiptAsync(bill)),
+        new("Delete", () => DeleteBillAsync(bill), IsDanger: true, SeparatorBefore: true)
+    ];
+
     private async Task OpenAddBillModalAsync(int? prefillPatientId = null, string? prefillDescription = null)
     {
         using var modal = new BillModalForm(_service, _patients, prefillPatientId: prefillPatientId, prefillDescription: prefillDescription);
@@ -243,9 +250,10 @@ public class BillingView : BaseModuleView
         }
     }
 
-    private async Task OpenEditBillModalAsync()
+    private async Task OpenEditBillModalAsync(BillListItem? target = null)
     {
-        if (_gridBills.CurrentRow?.DataBoundItem is not BillListItem bill)
+        var bill = target ?? _gridBills.CurrentRow?.DataBoundItem as BillListItem;
+        if (bill is null)
         {
             MessageBox.Show(FindForm(), "Select a bill first.", "Edit",
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -259,15 +267,8 @@ public class BillingView : BaseModuleView
         }
     }
 
-    private async Task DeleteSelectedAsync()
+    private async Task DeleteBillAsync(BillListItem bill)
     {
-        if (_gridBills.CurrentRow?.DataBoundItem is not BillListItem bill)
-        {
-            MessageBox.Show(FindForm(), "Select a bill first.", "Delete",
-                MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
-        }
-
         var confirm = MessageBox.Show(FindForm(),
             $"Delete bill #{bill.BillId} for {bill.PatientName} ({bill.ServiceDescription}, {bill.TotalAmount:N2})?\n\nThis cannot be undone.",
             "Confirm Delete", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
@@ -292,12 +293,13 @@ public class BillingView : BaseModuleView
             {
                 ShowUnexpected(ex);
             }
-        }, _btnDelete, _btnEdit, _btnAdd);
+        }, _btnAdd, _btnRefresh, _btnSearch);
     }
 
-    private async Task OpenAddPaymentModalAsync()
+    private async Task OpenAddPaymentModalAsync(BillListItem? target = null)
     {
-        if (_gridBills.CurrentRow?.DataBoundItem is not BillListItem bill)
+        var bill = target ?? _gridBills.CurrentRow?.DataBoundItem as BillListItem;
+        if (bill is null)
         {
             MessageBox.Show(FindForm(), "Select a bill first.", "Add Payment",
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -318,15 +320,8 @@ public class BillingView : BaseModuleView
         }
     }
 
-    private async Task VoidSelectedPaymentAsync()
+    private async Task VoidPaymentAsync(PaymentListItem payment)
     {
-        if (_gridPayments.CurrentRow?.DataBoundItem is not PaymentListItem payment)
-        {
-            MessageBox.Show(FindForm(), "Select a payment row first.", "Void Payment",
-                MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
-        }
-
         var confirm = MessageBox.Show(FindForm(),
             $"Void payment #{payment.PaymentId} of {payment.AmountPaid:N2} ({payment.PaymentMethod})?\n\nThe bill's paid total and status will be recalculated.",
             "Confirm Void Payment", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
@@ -350,12 +345,13 @@ public class BillingView : BaseModuleView
             {
                 ShowUnexpected(ex);
             }
-        }, _btnVoidPayment, _btnAddPayment);
+        }, _btnAddPayment, _btnRefresh);
     }
 
-    private async Task ExportReceiptAsync()
+    private async Task ExportReceiptAsync(BillListItem? target = null)
     {
-        if (_gridBills.CurrentRow?.DataBoundItem is not BillListItem bill)
+        var bill = target ?? _gridBills.CurrentRow?.DataBoundItem as BillListItem;
+        if (bill is null)
         {
             MessageBox.Show(FindForm(), "Select a bill first.", "Receipt",
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -510,7 +506,6 @@ public class BillingView : BaseModuleView
     private void UpdatePaymentActionsState(BillListItem? bill)
     {
         _btnAddPayment.Enabled = bill is not null && bill.OutstandingBalance > 0m;
-        _btnVoidPayment.Enabled = Permissions.CanVoidPayments && bill is not null && bill.PaidAmount > 0m;
         _btnReceipt.Enabled = bill is not null;
     }
 

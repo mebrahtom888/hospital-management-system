@@ -1,3 +1,4 @@
+using System.Drawing.Drawing2D;
 using System.Reflection;
 using HospitalManagementSystem.Utilities;
 
@@ -286,7 +287,21 @@ public static class UiHelper
         return strip;
     }
 
-    public static Panel CreateActionToolbar(Button refreshButton, params Control[] leftActions)
+    public const string ActionsColumnName = "__RowActions";
+
+    public sealed record RowAction(
+        string Text,
+        Func<Task> ExecuteAsync,
+        bool Enabled = true,
+        bool IsDanger = false,
+        bool SeparatorBefore = false);
+
+    private static readonly ActionMenuRenderer SharedMenuRenderer = new();
+
+    public static Panel CreateActionToolbar(params Control[] rightActions)
+        => CreateActionToolbar(null, rightActions);
+
+    public static Panel CreateActionToolbar(Control[]? leftActions, params Control[] rightActions)
     {
         var toolbar = new Panel
         {
@@ -296,23 +311,52 @@ public static class UiHelper
             Padding = new Padding(16, 9, 16, 9)
         };
 
-        var flow = new FlowLayoutPanel
+        if (leftActions is { Length: > 0 })
         {
-            Dock = DockStyle.Fill,
-            FlowDirection = FlowDirection.LeftToRight,
-            WrapContents = false
-        };
+            var leftFlow = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Left,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = false,
+                Margin = Padding.Empty,
+                Padding = Padding.Empty
+            };
 
-        foreach (var ctrl in leftActions)
-        {
-            flow.Controls.Add(ctrl);
+            foreach (var ctrl in leftActions)
+            {
+                leftFlow.Controls.Add(ctrl);
+            }
+
+            toolbar.Controls.Add(leftFlow);
         }
 
-        refreshButton.Dock = DockStyle.Right;
-        refreshButton.Margin = Padding.Empty;
+        if (rightActions.Length > 0)
+        {
+            var rightFlow = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Right,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = false,
+                Margin = Padding.Empty,
+                Padding = Padding.Empty
+            };
 
-        toolbar.Controls.Add(flow);
-        toolbar.Controls.Add(refreshButton);
+            for (var i = 0; i < rightActions.Length; i++)
+            {
+                var ctrl = rightActions[i];
+                ctrl.Margin = i < rightActions.Length - 1
+                    ? new Padding(0, 0, 8, 0)
+                    : Padding.Empty;
+                rightFlow.Controls.Add(ctrl);
+            }
+
+            toolbar.Controls.Add(rightFlow);
+        }
+
         return toolbar;
     }
 
@@ -320,11 +364,253 @@ public static class UiHelper
     {
         grid.CellDoubleClick += (_, e) =>
         {
-            if (e.RowIndex >= 0)
+            if (e.RowIndex >= 0 && (e.ColumnIndex < 0 || grid.Columns[e.ColumnIndex].Name != ActionsColumnName))
             {
                 onRowDoubleClick();
             }
         };
+    }
+
+    /// <summary>
+    /// Appends a fixed rightmost three-vertical-dot action column to <paramref name="grid"/>
+    /// that opens a per-row dropdown menu (also accessible via right-click on any row).
+    /// </summary>
+    public static void AttachRowActions<T>(
+        DataGridView grid,
+        Func<T, IReadOnlyList<RowAction>> buildActions)
+        where T : class
+    {
+        var hoveredRow = -1;
+        ContextMenuStrip? activeMenu = null;
+
+        void EnsureActionsColumn()
+        {
+            var hasBoundColumns = grid.DataSource is not null
+                && grid.Columns.Cast<DataGridViewColumn>().Any(c => c.Name != ActionsColumnName);
+
+            if (!hasBoundColumns)
+            {
+                if (grid.Columns.Contains(ActionsColumnName))
+                {
+                    grid.Columns[ActionsColumnName].Visible = false;
+                }
+                return;
+            }
+
+            DataGridViewTextBoxColumn col;
+            if (grid.Columns.Contains(ActionsColumnName))
+            {
+                col = (DataGridViewTextBoxColumn)grid.Columns[ActionsColumnName];
+            }
+            else
+            {
+                col = new DataGridViewTextBoxColumn
+                {
+                    Name = ActionsColumnName,
+                    HeaderText = string.Empty,
+                    Width = 46,
+                    MinimumWidth = 46,
+                    AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
+                    Resizable = DataGridViewTriState.False,
+                    ReadOnly = true,
+                    SortMode = DataGridViewColumnSortMode.NotSortable
+                };
+                grid.Columns.Add(col);
+            }
+
+            col.Visible = true;
+            col.DisplayIndex = grid.Columns.Count - 1;
+        }
+
+        grid.DataBindingComplete += (_, _) =>
+        {
+            hoveredRow = -1;
+            grid.Cursor = Cursors.Default;
+            EnsureActionsColumn();
+        };
+        grid.Disposed += (_, _) => activeMenu?.Dispose();
+
+        grid.CellMouseEnter += (_, e) =>
+        {
+            if (e.RowIndex >= 0 && e.ColumnIndex >= 0 && grid.Columns[e.ColumnIndex].Name == ActionsColumnName)
+            {
+                var prev = hoveredRow;
+                hoveredRow = e.RowIndex;
+                grid.Cursor = Cursors.Hand;
+                if (prev >= 0 && prev < grid.Rows.Count) grid.InvalidateCell(e.ColumnIndex, prev);
+                grid.InvalidateCell(e.ColumnIndex, e.RowIndex);
+            }
+        };
+
+        grid.CellMouseLeave += (_, e) =>
+        {
+            if (hoveredRow >= 0)
+            {
+                var prev = hoveredRow;
+                hoveredRow = -1;
+                grid.Cursor = Cursors.Default;
+                if (prev < grid.Rows.Count && grid.Columns.Contains(ActionsColumnName))
+                {
+                    grid.InvalidateCell(grid.Columns[ActionsColumnName].Index, prev);
+                }
+            }
+        };
+
+        grid.CellPainting += (_, e) =>
+        {
+            if (e.RowIndex < 0 || e.ColumnIndex < 0 || grid.Columns[e.ColumnIndex].Name != ActionsColumnName)
+            {
+                return;
+            }
+
+            var g = e.Graphics;
+            if (g is null || e.CellStyle is null) return;
+
+            var isSelected = (e.State & DataGridViewElementStates.Selected) != 0;
+            var backColor = isSelected ? e.CellStyle.SelectionBackColor : e.CellStyle.BackColor;
+
+            using (var bgBrush = new SolidBrush(backColor))
+            {
+                g.FillRectangle(bgBrush, e.CellBounds);
+            }
+
+            using (var borderPen = new Pen(grid.GridColor))
+            {
+                g.DrawLine(borderPen, e.CellBounds.Left, e.CellBounds.Bottom - 1, e.CellBounds.Right - 1, e.CellBounds.Bottom - 1);
+            }
+
+            var cx = e.CellBounds.Left + e.CellBounds.Width / 2f;
+            var cy = e.CellBounds.Top + e.CellBounds.Height / 2f;
+            var isHovered = hoveredRow == e.RowIndex;
+
+            var prevSmoothing = g.SmoothingMode;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+
+            if (isHovered)
+            {
+                var pillColor = isSelected ? Color.FromArgb(190, 214, 242) : AppTheme.PrimaryLight;
+                using var pillBrush = new SolidBrush(pillColor);
+                g.FillEllipse(pillBrush, cx - 13f, cy - 13f, 26f, 26f);
+            }
+
+            var dotColor = isHovered ? AppTheme.Primary : (isSelected ? AppTheme.TextDark : AppTheme.TextMuted);
+            using (var dotBrush = new SolidBrush(dotColor))
+            {
+                const float dotSize = 3.6f;
+                const float offset = 5.5f;
+                foreach (var dy in new[] { -offset, 0f, offset })
+                {
+                    g.FillEllipse(dotBrush, cx - dotSize / 2f, cy + dy - dotSize / 2f, dotSize, dotSize);
+                }
+            }
+
+            g.SmoothingMode = prevSmoothing;
+            e.Handled = true;
+        };
+
+        grid.CellMouseClick += (_, e) =>
+        {
+            if (e.RowIndex < 0 || e.ColumnIndex < 0) return;
+
+            var isActionsClick = e.Button == MouseButtons.Left && grid.Columns[e.ColumnIndex].Name == ActionsColumnName;
+            var isRowRightClick = e.Button == MouseButtons.Right;
+            if (!isActionsClick && !isRowRightClick) return;
+
+            if (grid.UseWaitCursor || grid.FindForm()?.UseWaitCursor == true) return;
+
+            var row = grid.Rows[e.RowIndex];
+            if (row.DataBoundItem is not T item) return;
+
+            if (grid.CurrentRow?.Index != e.RowIndex || !row.Selected)
+            {
+                grid.ClearSelection();
+                row.Selected = true;
+                var firstVisibleCell = row.Cells.Cast<DataGridViewCell>()
+                    .FirstOrDefault(c => c.Visible && c.OwningColumn?.Name != ActionsColumnName);
+                if (firstVisibleCell is not null)
+                {
+                    grid.CurrentCell = firstVisibleCell;
+                }
+            }
+
+            var actions = buildActions(item);
+            if (actions.Count == 0) return;
+
+            activeMenu?.Dispose();
+            var menu = new ContextMenuStrip
+            {
+                Font = BodyFont,
+                ShowImageMargin = false,
+                BackColor = AppTheme.Surface,
+                ForeColor = AppTheme.TextDark,
+                Padding = new Padding(4),
+                Renderer = SharedMenuRenderer
+            };
+
+            foreach (var action in actions)
+            {
+                if (action.SeparatorBefore && menu.Items.Count > 0)
+                {
+                    menu.Items.Add(new ToolStripSeparator());
+                }
+
+                var menuItem = new ToolStripMenuItem(action.Text)
+                {
+                    Enabled = action.Enabled,
+                    ForeColor = !action.Enabled
+                        ? AppTheme.TextMuted
+                        : (action.IsDanger ? AppTheme.Danger : AppTheme.TextDark),
+                    Padding = new Padding(10, 5, 16, 5)
+                };
+
+                menuItem.Click += async (_, _) =>
+                {
+                    try
+                    {
+                        await action.ExecuteAsync();
+                    }
+                    catch (Exception ex)
+                    {
+                        ShowUnexpectedError(grid.FindForm(), "Row Action", ex);
+                    }
+                };
+
+                menu.Items.Add(menuItem);
+            }
+
+            activeMenu = menu;
+
+            if (isActionsClick)
+            {
+                var rect = grid.GetCellDisplayRectangle(e.ColumnIndex, e.RowIndex, cutOverflow: false);
+                menu.Show(grid, new Point(rect.Right - 4, rect.Bottom), ToolStripDropDownDirection.BelowLeft);
+            }
+            else
+            {
+                menu.Show(Cursor.Position);
+            }
+        };
+    }
+
+    private sealed class ActionMenuColorTable : ProfessionalColorTable
+    {
+        public override Color MenuBorder => AppTheme.Border;
+        public override Color MenuItemBorder => AppTheme.PrimaryLight;
+        public override Color MenuItemSelected => AppTheme.PrimaryLight;
+        public override Color ToolStripDropDownBackground => AppTheme.Surface;
+        public override Color ImageMarginGradientBegin => AppTheme.Surface;
+        public override Color ImageMarginGradientMiddle => AppTheme.Surface;
+        public override Color ImageMarginGradientEnd => AppTheme.Surface;
+        public override Color SeparatorDark => AppTheme.Border;
+        public override Color SeparatorLight => AppTheme.Surface;
+    }
+
+    private sealed class ActionMenuRenderer : ToolStripProfessionalRenderer
+    {
+        public ActionMenuRenderer() : base(new ActionMenuColorTable())
+        {
+            RoundedEdges = true;
+        }
     }
 
     public static void ConfigureGrid(DataGridView grid, int rowHeight = 32)
@@ -590,7 +876,7 @@ public static class UiHelper
         try
         {
             var visibleColumns = grid.Columns.Cast<DataGridViewColumn>()
-                .Where(c => c.Visible)
+                .Where(c => c.Visible && c.Name != ActionsColumnName)
                 .ToList();
 
             var builder = new System.Text.StringBuilder();

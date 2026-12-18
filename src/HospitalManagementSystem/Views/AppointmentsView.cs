@@ -18,9 +18,6 @@ public class AppointmentsView : BaseModuleView
     private readonly DataGridView _grid = new();
 
     private Button _btnAdd = null!;
-    private Button _btnEdit = null!;
-    private Button _btnComplete = null!;
-    private Button _btnMarkCancelled = null!;
     private Button _btnRefresh = null!;
     private Button _btnSearch = null!;
 
@@ -74,19 +71,10 @@ public class AppointmentsView : BaseModuleView
         _btnAdd = UiHelper.CreatePrimaryButton("+ Book Appointment", 150, 32);
         _btnAdd.Click += async (_, _) => await OpenAddModalAsync();
 
-        _btnEdit = UiHelper.CreateSecondaryButton("Edit", 80, 32);
-        _btnEdit.Click += async (_, _) => await OpenEditModalAsync();
-
-        _btnComplete = UiHelper.CreateButton("Mark Completed", AppTheme.SuccessLight, AppTheme.Success, 130, 32, bold: true);
-        _btnComplete.Click += async (_, _) => await ChangeStatusAsync(Appointment.StatusCompleted);
-
-        _btnMarkCancelled = UiHelper.CreateDangerButton("Cancel Appt", 108, 32);
-        _btnMarkCancelled.Click += async (_, _) => await ChangeStatusAsync(Appointment.StatusCancelled);
-
         _btnRefresh = UiHelper.CreateSecondaryButton("Refresh", 88, 32);
         _btnRefresh.Click += async (_, _) => await RefreshGridAsync();
 
-        var toolbar = UiHelper.CreateActionToolbar(_btnRefresh, _btnAdd, _btnEdit, _btnComplete, _btnMarkCancelled);
+        var toolbar = UiHelper.CreateActionToolbar(_btnRefresh, _btnAdd);
 
         var gridHost = new Panel
         {
@@ -99,15 +87,13 @@ public class AppointmentsView : BaseModuleView
         UiHelper.AttachStatusFormatting(_grid, nameof(AppointmentListItem.Status));
         UiHelper.AttachColumnSorting(_grid, () => _visibleRows, BindRows);
         UiHelper.AttachRowDoubleClick(_grid, () => _ = OpenEditModalAsync());
-        _grid.SelectionChanged += (_, _) => UpdateToolbarState();
+        UiHelper.AttachRowActions<AppointmentListItem>(_grid, BuildRowActions);
 
         gridHost.Controls.Add(_grid);
 
         Controls.Add(gridHost);
         Controls.Add(toolbar);
         Controls.Add(searchStrip);
-
-        UpdateToolbarState();
     }
 
     public override async Task OnActivatedAsync(NavigationRequest? request = null)
@@ -169,7 +155,7 @@ public class AppointmentsView : BaseModuleView
             {
                 ShowUnexpected(ex);
             }
-        }, _btnRefresh, _btnAdd, _btnEdit, _btnSearch, _btnComplete, _btnMarkCancelled);
+        }, _btnRefresh, _btnAdd, _btnSearch);
     }
 
     private async Task SearchAsync()
@@ -194,6 +180,17 @@ public class AppointmentsView : BaseModuleView
         }, _btnSearch, _btnRefresh);
     }
 
+    private IReadOnlyList<UiHelper.RowAction> BuildRowActions(AppointmentListItem appt)
+    {
+        var canModify = appt.Status == Appointment.StatusScheduled;
+        return
+        [
+            new(canModify ? "Edit" : "View", () => OpenEditModalAsync(appt)),
+            new("Mark Completed", () => ChangeStatusAsync(appt, Appointment.StatusCompleted), Enabled: canModify, SeparatorBefore: true),
+            new("Cancel Appointment", () => ChangeStatusAsync(appt, Appointment.StatusCancelled), Enabled: canModify, IsDanger: true)
+        ];
+    }
+
     private async Task OpenAddModalAsync(int? prefillPatientId = null)
     {
         using var modal = new AppointmentModalForm(_service, _patients, _doctors, prefillPatientId: prefillPatientId);
@@ -203,9 +200,10 @@ public class AppointmentsView : BaseModuleView
         }
     }
 
-    private async Task OpenEditModalAsync()
+    private async Task OpenEditModalAsync(AppointmentListItem? target = null)
     {
-        if (_grid.CurrentRow?.DataBoundItem is not AppointmentListItem appointment)
+        var appointment = target ?? _grid.CurrentRow?.DataBoundItem as AppointmentListItem;
+        if (appointment is null)
         {
             MessageBox.Show(FindForm(), "Select an appointment first.", "Edit",
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -219,15 +217,8 @@ public class AppointmentsView : BaseModuleView
         }
     }
 
-    private async Task ChangeStatusAsync(string newStatus)
+    private async Task ChangeStatusAsync(AppointmentListItem appointment, string newStatus)
     {
-        if (_grid.CurrentRow?.DataBoundItem is not AppointmentListItem appointment)
-        {
-            MessageBox.Show(FindForm(), "Select an appointment first.", "Status",
-                MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
-        }
-
         var verb = newStatus == Appointment.StatusCompleted ? "Completed" : "Cancelled";
         var confirm = MessageBox.Show(FindForm(),
             $"Mark appointment #{appointment.AppointmentId} ({appointment.PatientName} with {appointment.DoctorName} at {appointment.AppointmentDateTime:yyyy-MM-dd HH:mm}) as {verb}?\n\nThis cannot be undone.",
@@ -268,7 +259,7 @@ public class AppointmentsView : BaseModuleView
             {
                 ShowUnexpected(ex);
             }
-        }, _btnComplete, _btnMarkCancelled, _btnEdit, _btnAdd);
+        }, _btnAdd, _btnRefresh, _btnSearch);
     }
 
     private void ApplyFilters()
@@ -315,16 +306,6 @@ public class AppointmentsView : BaseModuleView
         }
 
         _lblCount.Text = $"{rows.Count} appointment(s)";
-        UpdateToolbarState();
-    }
-
-    private void UpdateToolbarState()
-    {
-        var selected = _grid.CurrentRow?.DataBoundItem as AppointmentListItem;
-        var canModify = selected is not null && selected.Status == Appointment.StatusScheduled;
-        _btnEdit.Text = selected is not null && !canModify ? "View" : "Edit";
-        _btnComplete.Enabled = canModify;
-        _btnMarkCancelled.Enabled = canModify;
     }
 
     private void ApplyHeaders()

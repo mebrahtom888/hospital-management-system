@@ -14,8 +14,6 @@ public class UsersView : BaseModuleView
     private readonly DataGridView _grid = new();
 
     private Button _btnAdd = null!;
-    private Button _btnEdit = null!;
-    private Button _btnResetPassword = null!;
     private Button _btnRefresh = null!;
     private Button _btnSearch = null!;
 
@@ -48,16 +46,10 @@ public class UsersView : BaseModuleView
         _btnAdd = UiHelper.CreatePrimaryButton("+ Add User", 112, 32);
         _btnAdd.Click += async (_, _) => await OpenAddModalAsync();
 
-        _btnEdit = UiHelper.CreateSecondaryButton("Edit", 80, 32);
-        _btnEdit.Click += async (_, _) => await OpenEditModalAsync();
-
-        _btnResetPassword = UiHelper.CreateDangerButton("Reset Password", 130, 32);
-        _btnResetPassword.Click += async (_, _) => await OpenResetPasswordModalAsync();
-
         _btnRefresh = UiHelper.CreateSecondaryButton("Refresh", 88, 32);
         _btnRefresh.Click += async (_, _) => await RefreshGridAsync();
 
-        var toolbar = UiHelper.CreateActionToolbar(_btnRefresh, _btnAdd, _btnEdit, _btnResetPassword);
+        var toolbar = UiHelper.CreateActionToolbar(_btnRefresh, _btnAdd);
 
         var gridHost = new Panel
         {
@@ -70,6 +62,11 @@ public class UsersView : BaseModuleView
         UiHelper.AttachStatusFormatting(_grid, nameof(UserGridRow.Status));
         UiHelper.AttachColumnSorting(_grid, () => _gridRows, BindGridRows);
         UiHelper.AttachRowDoubleClick(_grid, () => _ = OpenEditModalAsync());
+        UiHelper.AttachRowActions<UserGridRow>(_grid, row =>
+        [
+            new("Edit", () => OpenEditModalAsync(row)),
+            new("Reset Password", () => OpenResetPasswordModalAsync(row), IsDanger: true, SeparatorBefore: true)
+        ]);
 
         gridHost.Controls.Add(_grid);
 
@@ -100,7 +97,7 @@ public class UsersView : BaseModuleView
             {
                 ShowUnexpected(ex);
             }
-        }, _btnRefresh, _btnAdd, _btnEdit, _btnResetPassword, _btnSearch);
+        }, _btnRefresh, _btnAdd, _btnSearch);
     }
 
     private async Task SearchAsync()
@@ -133,9 +130,10 @@ public class UsersView : BaseModuleView
         }
     }
 
-    private async Task OpenEditModalAsync()
+    private async Task OpenEditModalAsync(UserGridRow? target = null)
     {
-        if (_grid.CurrentRow?.DataBoundItem is not UserGridRow row)
+        var row = target ?? _grid.CurrentRow?.DataBoundItem as UserGridRow;
+        if (row is null)
         {
             MessageBox.Show(FindForm(), "Select an account first.", "Edit",
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -152,15 +150,8 @@ public class UsersView : BaseModuleView
         }
     }
 
-    private async Task OpenResetPasswordModalAsync()
+    private async Task OpenResetPasswordModalAsync(UserGridRow row)
     {
-        if (_grid.CurrentRow?.DataBoundItem is not UserGridRow row)
-        {
-            MessageBox.Show(FindForm(), "Select an account first.", "Reset Password",
-                MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
-        }
-
         var user = _rows.FirstOrDefault(u => u.UserId == row.UserId);
         if (user is null) return;
 

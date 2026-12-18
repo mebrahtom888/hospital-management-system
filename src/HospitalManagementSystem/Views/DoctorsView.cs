@@ -16,8 +16,6 @@ public class DoctorsView : BaseModuleView
     private readonly DataGridView _grid = new();
 
     private Button _btnAdd = null!;
-    private Button _btnEdit = null!;
-    private Button _btnDelete = null!;
     private Button _btnRefresh = null!;
     private Button _btnSearch = null!;
 
@@ -57,21 +55,15 @@ public class DoctorsView : BaseModuleView
             _cboFilterDepartment);
 
         _btnAdd = UiHelper.CreatePrimaryButton("+ Add Doctor", 122, 32);
+        _btnAdd.Visible = Permissions.CanManageMasterData;
         _btnAdd.Click += async (_, _) => await OpenAddModalAsync();
-
-        _btnEdit = UiHelper.CreateSecondaryButton("Edit", 80, 32);
-        _btnEdit.Click += async (_, _) => await OpenEditModalAsync();
-
-        _btnDelete = UiHelper.CreateDangerButton("Delete", 84, 32);
-        _btnDelete.Click += async (_, _) => await DeleteSelectedAsync();
 
         _btnRefresh = UiHelper.CreateSecondaryButton("Refresh", 88, 32);
         _btnRefresh.Click += async (_, _) => await RefreshGridAsync();
 
-        var actions = Permissions.CanManageMasterData
-            ? new Control[] { _btnAdd, _btnEdit, _btnDelete }
-            : Array.Empty<Control>();
-        var toolbar = UiHelper.CreateActionToolbar(_btnRefresh, actions);
+        var toolbar = Permissions.CanManageMasterData
+            ? UiHelper.CreateActionToolbar(_btnRefresh, _btnAdd)
+            : UiHelper.CreateActionToolbar(_btnRefresh);
 
         var gridHost = new Panel
         {
@@ -85,6 +77,11 @@ public class DoctorsView : BaseModuleView
         if (Permissions.CanManageMasterData)
         {
             UiHelper.AttachRowDoubleClick(_grid, () => _ = OpenEditModalAsync());
+            UiHelper.AttachRowActions<DoctorListItem>(_grid, doctor =>
+            [
+                new("Edit", () => OpenEditModalAsync(doctor)),
+                new("Delete", () => DeleteDoctorAsync(doctor), IsDanger: true, SeparatorBefore: true)
+            ]);
         }
 
         gridHost.Controls.Add(_grid);
@@ -146,7 +143,7 @@ public class DoctorsView : BaseModuleView
             {
                 ShowUnexpected(ex);
             }
-        }, _btnRefresh, _btnAdd, _btnEdit, _btnDelete, _btnSearch);
+        }, _btnRefresh, _btnAdd, _btnSearch);
     }
 
     private async Task SearchAsync()
@@ -181,10 +178,11 @@ public class DoctorsView : BaseModuleView
         }
     }
 
-    private async Task OpenEditModalAsync()
+    private async Task OpenEditModalAsync(DoctorListItem? target = null)
     {
         if (!Permissions.CanManageMasterData) return;
-        if (_grid.CurrentRow?.DataBoundItem is not DoctorListItem doctor)
+        var doctor = target ?? _grid.CurrentRow?.DataBoundItem as DoctorListItem;
+        if (doctor is null)
         {
             MessageBox.Show(FindForm(), "Select a doctor first.", "Edit",
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -198,15 +196,8 @@ public class DoctorsView : BaseModuleView
         }
     }
 
-    private async Task DeleteSelectedAsync()
+    private async Task DeleteDoctorAsync(DoctorListItem doctor)
     {
-        if (_grid.CurrentRow?.DataBoundItem is not DoctorListItem doctor)
-        {
-            MessageBox.Show(FindForm(), "Select a doctor first.", "Delete",
-                MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
-        }
-
         var confirm = MessageBox.Show(FindForm(),
             $"Delete doctor '{doctor.FullName}' (ID {doctor.DoctorId})?\n\nThis cannot be undone.",
             "Confirm Delete", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
@@ -230,7 +221,7 @@ public class DoctorsView : BaseModuleView
             {
                 ShowUnexpected(ex);
             }
-        }, _btnDelete, _btnEdit, _btnAdd);
+        }, _btnAdd, _btnRefresh, _btnSearch);
     }
 
     private void ApplyFilters()

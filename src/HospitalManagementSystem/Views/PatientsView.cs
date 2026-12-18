@@ -24,8 +24,6 @@ public class PatientsView : BaseModuleView
     private readonly Button _btnQuickBill = UiHelper.CreateSecondaryButton("Create Bill", 104, 28);
 
     private Button _btnAdd = null!;
-    private Button _btnEdit = null!;
-    private Button _btnDelete = null!;
     private Button _btnRefresh = null!;
     private Button _btnSearch = null!;
 
@@ -62,20 +60,10 @@ public class PatientsView : BaseModuleView
         _btnAdd = UiHelper.CreatePrimaryButton("+ Register Patient", 142, 32);
         _btnAdd.Click += async (_, _) => await OpenAddModalAsync();
 
-        _btnEdit = UiHelper.CreateSecondaryButton("Edit", 80, 32);
-        _btnEdit.Click += async (_, _) => await OpenEditModalAsync();
-
-        _btnDelete = UiHelper.CreateDangerButton("Delete", 84, 32);
-        _btnDelete.Visible = Permissions.CanDeletePatients;
-        _btnDelete.Click += async (_, _) => await DeleteSelectedAsync();
-
         _btnRefresh = UiHelper.CreateSecondaryButton("Refresh", 88, 32);
         _btnRefresh.Click += async (_, _) => await RefreshGridAsync(_selectedId);
 
-        var actions = Permissions.CanDeletePatients
-            ? new Control[] { _btnAdd, _btnEdit, _btnDelete }
-            : new Control[] { _btnAdd, _btnEdit };
-        var toolbar = UiHelper.CreateActionToolbar(_btnRefresh, actions);
+        var toolbar = UiHelper.CreateActionToolbar(_btnRefresh, _btnAdd);
 
         var content = new Panel
         {
@@ -94,6 +82,7 @@ public class PatientsView : BaseModuleView
         UiHelper.ConfigureGrid(_grid);
         UiHelper.AttachColumnSorting(_grid, () => _rows, rows => BindGridRows(rows, _selectedId));
         UiHelper.AttachRowDoubleClick(_grid, () => _ = OpenEditModalAsync());
+        UiHelper.AttachRowActions<PatientGridRow>(_grid, BuildRowActions);
         _grid.SelectionChanged += async (_, _) =>
         {
             if (!_isBinding) await OnSelectionChangedAsync();
@@ -202,7 +191,7 @@ public class PatientsView : BaseModuleView
             {
                 ShowUnexpected(ex);
             }
-        }, _btnRefresh, _btnAdd, _btnEdit, _btnDelete, _btnSearch);
+        }, _btnRefresh, _btnAdd, _btnSearch);
     }
 
     private async Task SearchAsync()
@@ -228,6 +217,24 @@ public class PatientsView : BaseModuleView
         }, _btnSearch, _btnRefresh);
     }
 
+    private IReadOnlyList<UiHelper.RowAction> BuildRowActions(PatientGridRow row)
+    {
+        var actions = new List<UiHelper.RowAction>
+        {
+            new("Edit", () => OpenEditModalAsync(row)),
+            new("Book Appointment", () => { NavigateTo(AppSection.Appointments, row.PatientId, openCreateModal: true); return Task.CompletedTask; }, SeparatorBefore: true),
+            new("Admit Patient", () => { NavigateTo(AppSection.Admissions, row.PatientId, openCreateModal: true); return Task.CompletedTask; }),
+            new("Create Bill", () => { NavigateTo(AppSection.Billing, row.PatientId, openCreateModal: true); return Task.CompletedTask; })
+        };
+
+        if (Permissions.CanDeletePatients)
+        {
+            actions.Add(new("Delete", () => DeletePatientAsync(row), IsDanger: true, SeparatorBefore: true));
+        }
+
+        return actions;
+    }
+
     private async Task OpenAddModalAsync()
     {
         using var modal = new PatientModalForm(_service);
@@ -237,9 +244,10 @@ public class PatientsView : BaseModuleView
         }
     }
 
-    private async Task OpenEditModalAsync()
+    private async Task OpenEditModalAsync(PatientGridRow? target = null)
     {
-        if (_grid.CurrentRow?.DataBoundItem is not PatientGridRow row || !_entitiesById.TryGetValue(row.PatientId, out var entity))
+        var row = target ?? _grid.CurrentRow?.DataBoundItem as PatientGridRow;
+        if (row is null || !_entitiesById.TryGetValue(row.PatientId, out var entity))
         {
             MessageBox.Show(FindForm(), "Select a patient first.", "Edit",
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -253,15 +261,8 @@ public class PatientsView : BaseModuleView
         }
     }
 
-    private async Task DeleteSelectedAsync()
+    private async Task DeletePatientAsync(PatientGridRow patient)
     {
-        if (_grid.CurrentRow?.DataBoundItem is not PatientGridRow patient)
-        {
-            MessageBox.Show(FindForm(), "Select a patient first.", "Delete",
-                MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
-        }
-
         var confirm = MessageBox.Show(FindForm(),
             $"Delete patient '{patient.FullName}' (ID {patient.PatientId})?\n\nThis cannot be undone.",
             "Confirm Delete", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
@@ -287,7 +288,7 @@ public class PatientsView : BaseModuleView
             {
                 ShowUnexpected(ex);
             }
-        }, _btnDelete, _btnEdit, _btnAdd);
+        }, _btnAdd, _btnRefresh, _btnSearch);
     }
 
     private void BindPatients(IReadOnlyList<Patient> patients, int? selectPatientId = null)
