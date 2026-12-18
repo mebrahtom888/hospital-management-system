@@ -296,8 +296,6 @@ public static class UiHelper
         bool IsDanger = false,
         bool SeparatorBefore = false);
 
-    private static readonly ActionMenuRenderer SharedMenuRenderer = new();
-
     public static Panel CreateActionToolbar(params Control[] rightActions)
         => CreateActionToolbar(null, rightActions);
 
@@ -381,7 +379,7 @@ public static class UiHelper
         where T : class
     {
         var hoveredRow = -1;
-        ContextMenuStrip? activeMenu = null;
+        RowActionPopupForm? activeMenu = null;
 
         void EnsureActionsColumn()
         {
@@ -428,7 +426,7 @@ public static class UiHelper
             grid.Cursor = Cursors.Default;
             EnsureActionsColumn();
         };
-        grid.Disposed += (_, _) => activeMenu?.Dispose();
+        grid.Disposed += (_, _) => activeMenu?.Dismiss();
 
         grid.CellMouseEnter += (_, e) =>
         {
@@ -536,80 +534,199 @@ public static class UiHelper
             var actions = buildActions(item);
             if (actions.Count == 0) return;
 
-            activeMenu?.Dispose();
-            var menu = new ContextMenuStrip
-            {
-                Font = BodyFont,
-                ShowImageMargin = false,
-                BackColor = AppTheme.Surface,
-                ForeColor = AppTheme.TextDark,
-                Padding = new Padding(4),
-                Renderer = SharedMenuRenderer
-            };
-
-            foreach (var action in actions)
-            {
-                if (action.SeparatorBefore && menu.Items.Count > 0)
-                {
-                    menu.Items.Add(new ToolStripSeparator());
-                }
-
-                var menuItem = new ToolStripMenuItem(action.Text)
-                {
-                    Enabled = action.Enabled,
-                    ForeColor = !action.Enabled
-                        ? AppTheme.TextMuted
-                        : (action.IsDanger ? AppTheme.Danger : AppTheme.TextDark),
-                    Padding = new Padding(10, 5, 16, 5)
-                };
-
-                menuItem.Click += async (_, _) =>
-                {
-                    try
-                    {
-                        await action.ExecuteAsync();
-                    }
-                    catch (Exception ex)
-                    {
-                        ShowUnexpectedError(grid.FindForm(), "Row Action", ex);
-                    }
-                };
-
-                menu.Items.Add(menuItem);
-            }
-
+            activeMenu?.Dismiss();
+            var ownerForm = grid.FindForm();
+            var menu = new RowActionPopupForm(actions, ownerForm);
             activeMenu = menu;
 
+            var screenBounds = Screen.FromControl(grid).WorkingArea;
+            int x;
+            int y;
             if (isActionsClick)
             {
-                var rect = grid.GetCellDisplayRectangle(e.ColumnIndex, e.RowIndex, cutOverflow: false);
-                menu.Show(grid, new Point(rect.Right - 4, rect.Bottom), ToolStripDropDownDirection.BelowLeft);
+                var cellRect = grid.RectangleToScreen(grid.GetCellDisplayRectangle(e.ColumnIndex, e.RowIndex, cutOverflow: false));
+                x = cellRect.Right - menu.Width - 2;
+                y = cellRect.Bottom + 2;
+                if (y + menu.Height > screenBounds.Bottom)
+                {
+                    y = cellRect.Top - menu.Height - 2;
+                }
             }
             else
             {
-                menu.Show(Cursor.Position);
+                x = Cursor.Position.X;
+                y = Cursor.Position.Y;
+                if (x + menu.Width > screenBounds.Right) x -= menu.Width;
+                if (y + menu.Height > screenBounds.Bottom) y -= menu.Height;
+            }
+
+            x = Math.Clamp(x, screenBounds.Left + 4, Math.Max(screenBounds.Left + 4, screenBounds.Right - menu.Width - 4));
+            y = Math.Clamp(y, screenBounds.Top + 4, Math.Max(screenBounds.Top + 4, screenBounds.Bottom - menu.Height - 4));
+            menu.Location = new Point(x, y);
+
+            if (ownerForm is not null)
+            {
+                menu.Show(ownerForm);
+            }
+            else
+            {
+                menu.Show();
             }
         };
     }
 
-    private sealed class ActionMenuColorTable : ProfessionalColorTable
+    /// <summary>
+    /// Borderless popup menu form used instead of ContextMenuStrip so row dropdowns
+    /// avoid ToolStripManager.ModalMenuFilter DPI-context issues under Wine.
+    /// </summary>
+    private sealed class RowActionPopupForm : Form
     {
-        public override Color MenuBorder => AppTheme.Border;
-        public override Color MenuItemBorder => AppTheme.PrimaryLight;
-        public override Color MenuItemSelected => AppTheme.PrimaryLight;
-        public override Color ToolStripDropDownBackground => AppTheme.Surface;
-        public override Color ImageMarginGradientBegin => AppTheme.Surface;
-        public override Color ImageMarginGradientMiddle => AppTheme.Surface;
-        public override Color ImageMarginGradientEnd => AppTheme.Surface;
-        public override Color SeparatorDark => AppTheme.Border;
-        public override Color SeparatorLight => AppTheme.Surface;
-    }
+        private readonly List<(Label Label, RowAction Action)> _interactiveItems = new();
+        private readonly Form? _ownerForm;
+        private int _highlightedIndex = -1;
+        private bool _closed;
 
-    private sealed class ActionMenuRenderer : ToolStripProfessionalRenderer
-    {
-        public ActionMenuRenderer() : base(new ActionMenuColorTable())
+        public RowActionPopupForm(IReadOnlyList<RowAction> actions, Form? ownerForm)
         {
-            RoundedEdges = true;
+            _ownerForm = ownerForm;
+            FormBorderStyle = FormBorderStyle.None;
+            StartPosition = FormStartPosition.Manual;
+            ShowInTaskbar = false;
+            TopMost = true;
+            AutoScaleMode = AutoScaleMode.None;
+            BackColor = AppTheme.Border;
+            Padding = new Padding(1);
+            KeyPreview = true;
+
+            var inner = new Panel
+            {
+                Dock = DockStyle.Fill,
+                BackColor = AppTheme.Surface
+            };
+            Controls.Add(inner);
+
+            var maxTextWidth = actions.Max(a => TextRenderer.MeasureText(a.Text, BodyFont).Width);
+            var itemWidth = Math.Max(168, maxTextWidth + 32);
+            const int itemHeight = 30;
+            const int pad = 4;
+            var y = pad;
+            var hasItems = false;
+
+            foreach (var action in actions)
+            {
+                if (action.SeparatorBefore && hasItems)
+                {
+                    y += 3;
+                    inner.Controls.Add(new Panel
+                    {
+                        Location = new Point(pad + 4, y),
+                        Size = new Size(itemWidth - 8, 1),
+                        BackColor = AppTheme.Border
+                    });
+                    y += 4;
+                }
+
+                var lbl = new Label
+                {
+                    AutoSize = false,
+                    Location = new Point(pad, y),
+                    Size = new Size(itemWidth, itemHeight),
+                    Text = action.Text,
+                    Font = BodyFont,
+                    TextAlign = ContentAlignment.MiddleLeft,
+                    Padding = new Padding(10, 0, 10, 0),
+                    BackColor = AppTheme.Surface,
+                    ForeColor = !action.Enabled
+                        ? AppTheme.TextMuted
+                        : (action.IsDanger ? AppTheme.Danger : AppTheme.TextDark),
+                    Cursor = action.Enabled ? Cursors.Hand : Cursors.Default
+                };
+
+                if (action.Enabled)
+                {
+                    var itemIdx = _interactiveItems.Count;
+                    _interactiveItems.Add((lbl, action));
+                    lbl.MouseEnter += (_, _) => SetHighlight(itemIdx);
+                    lbl.MouseLeave += (_, _) =>
+                    {
+                        if (_highlightedIndex == itemIdx)
+                        {
+                            SetHighlight(-1);
+                        }
+                    };
+                    lbl.Click += async (_, _) => await InvokeActionAsync(action);
+                }
+
+                inner.Controls.Add(lbl);
+                y += itemHeight;
+                hasItems = true;
+            }
+
+            ClientSize = new Size(itemWidth + pad * 2 + 2, y + pad + 2);
+
+            Deactivate += (_, _) => Dismiss();
+            KeyDown += async (_, e) =>
+            {
+                if (e.KeyCode == Keys.Escape)
+                {
+                    e.Handled = true;
+                    Dismiss();
+                }
+                else if (e.KeyCode == Keys.Down && _interactiveItems.Count > 0)
+                {
+                    e.Handled = true;
+                    SetHighlight((_highlightedIndex + 1) % _interactiveItems.Count);
+                }
+                else if (e.KeyCode == Keys.Up && _interactiveItems.Count > 0)
+                {
+                    e.Handled = true;
+                    var next = _highlightedIndex <= 0 ? _interactiveItems.Count - 1 : _highlightedIndex - 1;
+                    SetHighlight(next);
+                }
+                else if (e.KeyCode == Keys.Enter && _highlightedIndex >= 0 && _highlightedIndex < _interactiveItems.Count)
+                {
+                    e.Handled = true;
+                    await InvokeActionAsync(_interactiveItems[_highlightedIndex].Action);
+                }
+            };
+        }
+
+        private void SetHighlight(int index)
+        {
+            if (_highlightedIndex >= 0 && _highlightedIndex < _interactiveItems.Count)
+            {
+                _interactiveItems[_highlightedIndex].Label.BackColor = AppTheme.Surface;
+            }
+
+            _highlightedIndex = index;
+
+            if (_highlightedIndex >= 0 && _highlightedIndex < _interactiveItems.Count)
+            {
+                _interactiveItems[_highlightedIndex].Label.BackColor = AppTheme.PrimaryLight;
+            }
+        }
+
+        private async Task InvokeActionAsync(RowAction action)
+        {
+            Dismiss();
+            try
+            {
+                await action.ExecuteAsync();
+            }
+            catch (Exception ex)
+            {
+                ShowUnexpectedError(_ownerForm, "Row Action", ex);
+            }
+        }
+
+        public void Dismiss()
+        {
+            if (_closed) return;
+            _closed = true;
+            if (!IsDisposed)
+            {
+                Close();
+            }
         }
     }
 
