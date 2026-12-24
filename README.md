@@ -187,7 +187,11 @@ hospital-management-system/
 ├── docker-compose.yml                       # SQL Server 2022 Express container
 ├── dotnet-tools.json                        # Local dotnet-ef tool (8.0.11)
 ├── docs/
-│   └── InitialCreate.sql                    # Generated SQL script for InitialCreate
+│   ├── InitialCreate.sql                    # Generated SQL script for InitialCreate
+│   ├── system-diagrams.md                   # Use-case diagram + system flowchart
+│   └── diagrams/                            # PNG exports for reports
+│       ├── use-case-diagram.png
+│       └── system-flowchart.png
 ├── src/
 │   ├── HospitalManagementSystem.Core/       # Class library (net8.0) — no UI
 │   │   ├── appsettings.json                 # Connection string + HospitalSettings
@@ -214,6 +218,9 @@ hospital-management-system/
         ├── Program.cs                       # 385 SQL-backed checks (Sections A–N)
         └── OfflineUnitTests.cs              # 22 pure in-memory unit checks (--unit)
 ```
+
+**System diagrams:** use-case and system flowchart (Mermaid sources + PNG exports) are in
+[`docs/system-diagrams.md`](docs/system-diagrams.md).
 
 ---
 
